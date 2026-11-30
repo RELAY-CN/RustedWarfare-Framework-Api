@@ -1,0 +1,21 @@
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+kotlin.compilerOptions.jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+repositories { google { content { includeGroup 'com.android.tools.smali' } } }
+dependencies {
+    implementation project(':api')
+    implementation 'com.android.tools.smali:smali-dexlib2:3.0.9'
+}
+
+tasks.register('patchAndroidDex', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'kim.der.relaycn.rwframework.pe.AndroidGameDex'
+    def inputApk = providers.gradleProperty('originalApk')
+    def output = layout.buildDirectory.file('game/classes.dex')
+    inputs.file(inputApk)
+    outputs.file(output)
+    doFirst { args file(inputApk.get()).absolutePath, output.get().asFile.absolutePath }
+}
