@@ -1,7 +1,9 @@
 # Rusted Warfare Framework API
 
-`render-api` 定义游戏 OpenGL 调用与渲染后端之间的接口。桌面 1.15 的 Game-Lib 和 Slick 可以通过 `desktop-patcher` 重定向已支持的静态调用。后端实现 `RenderBackend`，在 `META-INF/services/kim.der.relaycn.rwframework.RenderBackend` 中登记实现类。一个发行包放一个实现。
+`api` 定义公共渲染契约 `RenderBackend` 和静态入口 `GameGL`。每个发行包在 `META-INF/services/kim.der.relaycn.rwframework.RenderBackend` 中登记一个后端。
 
-在 JDK 17 或更高版本上运行 `./gradlew build publishToMavenLocal`，本机版本为 `local`。两个模块使用 Maven 组 `com.github.RELAY-CN.RustedWarfare-Framework-Api`。远端构建通过 JitPack 取指定修订版本。
+- `api-pc-hook` 保存桌面 Game-Lib 和 Slick 的 ASM-F Mixin。启动、房间字体、音频、IME 和纹理生命周期交给 `DesktopBackend`，GL 调用转到公共接口。
+- `pc-patch-tools` 在构建时加载 ASM-Framework 0.0.2，注册 PC Mixin，检查原版 JAR 的 SHA-256 并组包。运行游戏无需携带补丁器。
+- `api-pe-hook` 在构建时检查 Android 1.15-ZX APK 并改写 DEX 中同签名的 GLES20 调用。游戏保留原有 Activity、资源和上下文。
 
-桌面补丁器接受原版目录、输出 JAR、后端依赖和平台专用变换，检查 1.15 输入的 SHA-256，逐类生成补丁记录。原版玩法和网络类发生变化时，打包会失败。运行时接口只依赖 Kotlin 标准库。
+运行 `./gradlew build publishToMavenLocal` 发布到本机，版本为 `local`。JitPack 坐标为 `com.github.RELAY-CN.RustedWarfare-Framework-Api:<模块>:<提交版本>`。

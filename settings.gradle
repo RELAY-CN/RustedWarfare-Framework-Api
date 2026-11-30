@@ -1,2 +1,2 @@
 rootProject.name = 'RustedWarfare-Framework-Api'
-include 'render-api', 'desktop-patcher'
+include 'api', 'api-pc-hook', 'api-pe-hook', 'pc-patch-tools'
