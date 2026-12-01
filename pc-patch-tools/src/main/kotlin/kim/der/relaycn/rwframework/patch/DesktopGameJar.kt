@@ -118,6 +118,9 @@ object DesktopGameJar {
             }
         }
         val patchedCount = report.size
+        val asmRevision = requireNotNull(kim.der.relaycn.asm.AsmRegistry::class.java
+            .getResourceAsStream("/gradleRes/ASM-Framework/GitCommitHash.txt")).bufferedReader().use { it.readText().trim() }
+        report.add("ASM-Framework=$asmRevision")
         report.addAll(metadata)
         report.add("original.sha256=$hash")
         entries["META-INF/rw-patches.txt"] = report.joinToString("\n").toByteArray()

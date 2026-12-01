@@ -9,7 +9,16 @@ subprojects {
 
     group = 'com.github.RELAY-CN.RustedWarfare-Framework-Api'
     version = providers.gradleProperty('frameworkVersion').getOrElse('local')
-    repositories { mavenCentral() }
+    def asmLocal = providers.gradleProperty('asmLocal').isPresent()
+    def asmGroup = asmLocal ? 'kim.der.relay-cn' : 'com.github.RELAY-CN'
+    ext.asmFramework = "${asmGroup}:ASM-Framework:${asmLocal ? 'local' : 'd2ccecfaa6'}"
+    repositories {
+        mavenCentral()
+        exclusiveContent {
+            forRepositories(asmLocal ? mavenLocal() : maven { url = uri('https://jitpack.io') })
+            filter { includeModule asmGroup, 'ASM-Framework' }
+        }
+    }
     java {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
