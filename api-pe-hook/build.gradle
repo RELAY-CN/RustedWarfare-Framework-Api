@@ -5,7 +5,7 @@ java {
 kotlin.compilerOptions.jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
 repositories { google { content { includeGroup 'com.android.tools.smali' } } }
 dependencies {
-    implementation project(':api')
+    implementation project(':render-patch-tools')
     implementation 'com.android.tools.smali:smali-dexlib2:3.0.9'
 }
 

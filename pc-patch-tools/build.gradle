@@ -8,5 +8,6 @@ kotlin.compilerOptions {
 }
 dependencies {
     implementation project(':api-pc-hook')
-    implementation 'kim.der.relay-cn:ASM-Framework:0.0.2'
+    implementation project(':render-patch-tools')
+    implementation asmFramework
 }

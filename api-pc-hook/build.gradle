@@ -48,5 +48,5 @@ sourceSets.main.java.srcDir(generateTargets)
 kotlin.compilerOptions.jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
 dependencies {
     api project(':api')
-    compileOnly 'kim.der.relay-cn:ASM-Framework:0.0.2'
+    compileOnly asmFramework
 }

@@ -29,6 +29,6 @@ class DesktopRenderCallsTest {
                 }
             }
         }, 0)
-        assertEquals(listOf("kim/der/relaycn/rwframework/desktop/DesktopRenderMixin", "example/GL11", "org/lwjgl/opengl/GL11"), calls)
+        assertEquals(listOf("kim/der/relaycn/rwframework/GameGL", "example/GL11", "org/lwjgl/opengl/GL11"), calls)
     }
 }
