@@ -1,8 +1,10 @@
 plugins {
+    id 'org.jetbrains.dokka' version '2.3.0' apply false
     id 'org.jetbrains.kotlin.jvm' version '2.4.21' apply false
 }
 
-subprojects {
+configure(subprojects.findAll { it.path != ':Java-Doc' }) {
+    apply plugin: 'org.jetbrains.dokka'
     apply plugin: 'java-library'
     apply plugin: 'org.jetbrains.kotlin.jvm'
     apply plugin: 'maven-publish'
@@ -11,7 +13,7 @@ subprojects {
     version = providers.gradleProperty('frameworkVersion').getOrElse('local')
     def asmLocal = providers.gradleProperty('asmLocal').isPresent()
     def asmGroup = asmLocal ? 'kim.der.relay-cn' : 'com.github.RELAY-CN'
-    ext.asmFramework = "${asmGroup}:ASM-Framework:${asmLocal ? 'local' : 'd2ccecfaa6'}"
+    ext.asmFramework = "${asmGroup}:ASM-Framework:${asmLocal ? 'local' : 'fd45fcc0d3'}"
     repositories {
         mavenCentral()
         exclusiveContent {

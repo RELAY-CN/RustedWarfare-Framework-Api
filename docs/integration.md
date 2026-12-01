@@ -1,0 +1,49 @@
+# 模块与后端接入
+
+[返回 README](../README.md) · [可替换 UI](ui.md)
+
+## 公共边界
+
+`API` 定义两组接口。渲染接口是 `RenderBackend` 和静态入口 `GameGL`；业务与界面接口位于 `kim.der.relaycn.rwframework.ui`，包括 `GameClient`、`GameUi`、`UiHost` 和 `GameUiController`。
+两组接口分别解决调用桥接和 UI 替换问题，不应把 GL 静态调用重定向等同于更换窗口、Activity 或游戏循环。
+
+使用 `GameGL` 的发行包在 `META-INF/services/kim.der.relaycn.rwframework.RenderBackend` 中登记**恰好一个**后端实现。`GameGL` 通过 `ServiceLoader.single()` 加载，缺失或重复都会失败。
+
+## 构建期补丁与旧宿主兼容
+
+- `API-Desktop-Hook` 保存桌面 Game-Lib 和 Slick 的 ASM-Framework Mixin。启动、房间字体、音频、IME 和纹理生命周期交给 `DesktopBackend`，GL 调用转到公共接口。这条路径适用于旧桌面宿主。
+- `API-Render-Tools` 的 `GameRenderCalls` 把桌面 GL 和 Android GLES20 的同签名静态调用转给 `GameGL`。两端从同一个桥接类读取签名。
+- `API-Desktop-Tools` 在构建时加载 ASM-Framework，注册 PC Mixin，检查原版 JAR 的 SHA-256 并组包。运行游戏无需携带补丁器；不匹配的原版 JAR 会被拒绝。
+- `API-Mobile-Hook` 检查 Android 1.15-ZX APK，提取并改写其中 `classes.dex` 的 GLES20 调用，输出新的 DEX。它本身不替换 Activity，也不完成 APK 重打包与签名。
+
+桌面 1.15 的启动器和 Slick 渲染器注入目标由 Devil 的 Tiny 映射生成，修订固定在 [Hook 构建配置](../API-Desktop-Hook/build.gradle)。使用原版宿主的后端沿用 `Display.sync`；实现 `AfterSwapFrameLimiter` 的后端可在交换缓冲区后限帧。
+
+已有旧桌面后端需要定制 libRocket 菜单时，可实现 `DesktopMenuBackend`，并在 `DesktopGameJar.build` 的变换回调中调用 `patchDesktopMenu`。焦点递归、附加绘制和设置页的注入只在此次组包中生效。这是兼容旧后端的路径；新的 libGDX 宿主采用下节的 `GameUi` 边界，不调用旧菜单。
+
+## 新 libGDX 宿主与 UI
+
+libGDX 承担桌面的窗口、Android 的 Activity，以及绘制、输入和生命周期。宿主实现 `GameClient` 连接原版业务，实现 `UiHost` 提供渲染线程调度和文本输入，再用 `GameUiController` 管理展示层。
+
+默认展示工厂为 libGDX 项目中的 `kim.der.relaycn.rwgdx.ui.DefaultGameUiFactory`，其 id 为 `libgdx`。自定义 UI 可通过 `ServiceLoader<GameUiFactory>` 注册，由宿主依据 `rw.ui` 选择。框架的 `GameUiController` 只管理传入的实例，不负责读取系统属性或选择工厂。
+
+[RmlUi](https://github.com/mikke89/RmlUi) 后端通过 JNI 加载原生库，由 libGDX 执行绘制。Linux x86 与 x86_64 的构建位于 libGDX 项目的 `RmlUi/Native`。完整示例见 [UI 接入教程](ui.md)。
+
+## 本地联调与版本
+
+默认 ASM-Framework 依赖固定为 JitPack 提交 `fd45fcc0d3`。框架默认版本为 `local`；模块目录、Gradle 路径和本地 Maven artifactId 均使用 `API`、`API-Desktop-Hook`、`API-Mobile-Hook`、`API-Desktop-Tools`、`API-Render-Tools`。
+
+若需使用 ASM-Framework 当前工作树，先在 ASM-Framework 仓库执行：
+
+```bash
+gradle publishToMavenLocal -PreleaseVersion=local -PunsignedLocal
+```
+
+再在本仓库执行：
+
+```bash
+gradle build publishToMavenLocal -PasmLocal
+```
+
+游戏后端使用 `-PframeworkLocal` 消费本地制品。框架模块坐标形式为 `com.github.RELAY-CN.RustedWarfare-Framework-Api:<模块>:<版本>`；本地版本为 `local`，远端提交版本需另外确认对应制品存在。模块改名和新 UI 契约不能直接套用到旧远端提交上。
+
+只修改公共契约时可先执行 `gradle :API:test`；后端组包、宿主运行、Android 设备及 RmlUi 原生库仍需各自验证。

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="540" viewBox="0 0 1080 540" role="img" aria-labelledby="title desc">
+  <title id="title">Framework 业务与展示边界 · 架构示意</title>
+  <desc id="desc">宿主的 GameUiController 管理 GameUi，UI 通过 GameClient 向引擎发命令并接收快照和事件。Scene2D 与 RmlUi 共用业务接口。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#557789"/></marker>
+    <style>text{font-family:Segoe UI,Microsoft YaHei,Arial,sans-serif;fill:#163042}.title{font-size:28px;font-weight:700}.label{font-size:22px;font-weight:600}.small{font-size:18px;fill:#4e6574}.line{stroke:#557789;stroke-width:2;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="1080" height="540" rx="20" fill="#f4f8fb"/>
+  <text x="40" y="52" class="title">Framework · 业务与展示边界</text>
+  <text x="40" y="82" class="small">架构示意 / 非运行截图</text>
+  <rect x="40" y="108" width="1000" height="98" rx="12" fill="#e1edf6"/>
+  <text x="60" y="146" class="label">宿主：UiHost + GameUiController</text>
+  <text x="60" y="180" class="small">渲染线程 · 生命周期 · 输入 · UI 替换与订阅释放</text>
+  <path d="M180 214V260" class="line" fill="none"/>
+  <rect x="40" y="274" width="280" height="136" rx="12" fill="#dcefe9"/>
+  <text x="60" y="315" class="label">GameUi</text>
+  <text x="60" y="350" class="small">libGDX 默认展示层</text>
+  <text x="60" y="383" class="small">其他实现通过工厂接入</text>
+  <path d="M328 325H385" class="line" fill="none"/>
+  <path d="M385 365H328" class="line" fill="none"/>
+  <rect x="400" y="274" width="280" height="136" rx="12" fill="#dcefe9"/>
+  <text x="420" y="315" class="label">GameClient</text>
+  <text x="420" y="350" class="small">命令 → 游戏业务</text>
+  <text x="420" y="383" class="small">快照 / 事件 → UI</text>
+  <path d="M688 325H745" class="line" fill="none"/>
+  <path d="M745 365H688" class="line" fill="none"/>
+  <rect x="760" y="274" width="280" height="136" rx="12" fill="#e1edf6"/>
+  <text x="780" y="315" class="label">宿主业务适配</text>
+  <text x="780" y="350" class="small">串行送入引擎线程</text>
+  <text x="780" y="383" class="small">原版游戏业务与连接</text>
+  <rect x="40" y="442" width="1000" height="64" rx="12" fill="#fff2d9"/>
+  <text x="60" y="481" class="small">libGDX：Scene2D / RmlUi 共用 GameClient；RmlUi Linux 32/64 位原生库已编译。</text>
+</svg>
