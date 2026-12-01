@@ -7,3 +7,7 @@
 - `api-pe-hook` 在构建时检查 Android 1.15-ZX APK 并改写 DEX 中同签名的 GLES20 调用。游戏保留原有 Activity、资源和上下文。
 
 运行 `./gradlew build publishToMavenLocal` 发布到本机，版本为 `local`。JitPack 坐标为 `com.github.RELAY-CN.RustedWarfare-Framework-Api:<模块>:<提交版本>`。
+
+桌面 1.15 的启动器和 Slick 渲染器从 Devil 修订 `1006c17` 的 Tiny 映射生成注入目标。使用原版宿主的后端沿用 `Display.sync`；实现 `AfterSwapFrameLimiter` 的后端可在交换缓冲区后限帧。
+
+桌面后端需要定制 libRocket 菜单时，实现 `DesktopMenuBackend`，并在 `DesktopGameJar.build` 的变换回调中调用 `patchDesktopMenu`。焦点递归、附加绘制和设置页的注入只在此次组包中生效。

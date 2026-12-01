@@ -5,7 +5,7 @@ import kim.der.relaycn.rwframework.GameGL
 
 /** 原版 1.15 游戏和 Slick 中使用可移植 GL 操作的类。 */
 @AsmMixin(targets = [
-    "com/corrodinggames/rts/java/e",
+    DesktopTargets.SlickRenderer,
     "org/newdawn/slick/AppletGameContainer\$Container",
     "org/newdawn/slick/opengl/pbuffer/FBOGraphics",
     "org/newdawn/slick/opengl/pbuffer/PBufferGraphics",

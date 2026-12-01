@@ -4,7 +4,7 @@ import kim.der.relaycn.asm.api.annotation.AsmInject
 import kim.der.relaycn.asm.api.annotation.AsmMixin
 import kim.der.relaycn.asm.api.annotation.InjectionPoint
 
-@AsmMixin("com/corrodinggames/rts/java/Main")
+@AsmMixin(DesktopTargets.DesktopLauncher)
 object StartupMixin {
     @JvmStatic
     @AsmInject(

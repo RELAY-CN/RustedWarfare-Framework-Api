@@ -14,7 +14,8 @@ internal class DesktopGameTransform {
 
     init {
         listOf(StartupMixin::class.java, AudioCloseMixin::class.java, BattleroomFontMixin::class.java,
-            UiFrameMixin::class.java, TextureMixin::class.java, DesktopRenderMixin::class.java).forEach(AsmRegistry::register)
+            UiFrameMixin::class.java, TextureMixin::class.java, DesktopRenderMixin::class.java,
+            FramePacingMixin::class.java).forEach(AsmRegistry::register)
     }
 
     fun apply(type: String, bytes: ByteArray, hierarchy: ClassLoader): ByteArray {
