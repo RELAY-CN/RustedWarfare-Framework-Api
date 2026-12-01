@@ -1,0 +1,52 @@
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath 'net.fabricmc:mapping-io:0.7.1' }
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+}
+
+// Tiny 文件固定到已复核的 Devil 提交，消费后端只需已编译的框架模块。
+def devilRevision = 'd602eef0fb81f7888ac8eda2d08c0dff941db1ab'
+repositories {
+    exclusiveContent {
+        forRepository {
+            ivy {
+                url = uri('https://raw.githubusercontent.com/RELAY-CN/Devil/')
+                patternLayout { artifact '[revision]/mappings/[artifact].[ext]' }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeGroup 'kim.der.relaycn.devil' }
+    }
+}
+def devil = configurations.create('devilMappings') { canBeConsumed = false }
+dependencies.add(devil.name, "kim.der.relaycn.devil:1.15:${devilRevision}@tiny")
+def targetDir = layout.buildDirectory.dir('generated/sources/devil')
+def generateTargets = tasks.register('generateDesktopTargets') {
+    inputs.files(devil)
+    outputs.dir(targetDir)
+    doLast {
+        def tree = new net.fabricmc.mappingio.tree.MemoryMappingTree()
+        net.fabricmc.mappingio.MappingReader.read(devil.singleFile.toPath(), tree)
+        def named = tree.getNamespaceId('named')
+        if (tree.srcNamespace != 'official' || named < 0) throw new GradleException('Expected official -> named Devil mappings')
+        def source = new StringBuilder('package kim.der.relaycn.rwframework.desktop;\n\npublic final class DesktopTargets {\n')
+        ['DesktopLauncher', 'SlickRenderer'].each { name ->
+            def original = tree.getClass("com/corrodinggames/rts/java/${name}".toString(), named)?.srcName
+            if (!(original ==~ /[a-zA-Z0-9_\/]+/)) throw new GradleException("Missing or invalid Devil target: $name")
+            source.append("    public static final String ${name} = \"${original}\";\n")
+        }
+        def output = targetDir.get().file('kim/der/relaycn/rwframework/desktop/DesktopTargets.java').asFile
+        output.parentFile.mkdirs()
+        output.setText(source.append('    private DesktopTargets() {}\n}\n').toString(), 'UTF-8')
+    }
+}
+sourceSets.main.java.srcDir(generateTargets)
+kotlin.compilerOptions.jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
+dependencies {
+    api project(':API')
+    compileOnly asmFramework
+}

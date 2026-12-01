@@ -1,14 +1,57 @@
 # Rusted Warfare Framework API
 
-`api` 定义公共渲染契约 `RenderBackend` 和静态入口 `GameGL`。每个发行包在 `META-INF/services/kim.der.relaycn.rwframework.RenderBackend` 中登记一个后端。
+把游戏业务、展示界面和平台渲染分开：UI 通过 `GameClient` 发命令、接收快照，宿主通过 `GameUiController` 管理可替换界面；构建工具用 ASM-Framework 改写原版游戏调用。
 
-- `api-pc-hook` 保存桌面 Game-Lib 和 Slick 的 ASM-F Mixin。启动、房间字体、音频、IME 和纹理生命周期交给 `DesktopBackend`，GL 调用转到公共接口。
-- `render-patch-tools` 里的 `GameRenderCalls` 把桌面 GL 和 Android GLES20 的同签名静态调用转给 `GameGL`。新增桥接方法时，两端都从同一个类读取签名。
-- `pc-patch-tools` 在构建时加载 ASM-F，注册 PC Mixin，检查原版 JAR 的 SHA-256 并组包。运行游戏无需携带补丁器。
-- `api-pe-hook` 在构建时检查 Android 1.15-ZX APK 并改写 DEX 中同签名的 GLES20 调用。游戏保留原有 Activity、资源和上下文。
+[模块与后端接入](docs/integration.md) · [实现可替换 UI](docs/ui.md) · [生成 Java-Doc](docs/java-doc.md)
 
-默认从 JitPack 解析固定提交的 ASM-F。本地联调时，先在 ASM-F 仓库执行 `gradle publishToMavenLocal -PreleaseVersion=local -PunsignedLocal`，再在这里运行 `gradle build publishToMavenLocal -PasmLocal`。两个游戏后端使用 `-PframeworkLocal` 消费这批本地制品。远端框架模块坐标为 `com.github.RELAY-CN.RustedWarfare-Framework-Api:<模块>:<提交版本>`。
+![Framework 架构示意：GameUi 经公共业务契约连接游戏，平台宿主管理生命周期](docs/images/framework.svg)
 
-桌面 1.15 的启动器和 Slick 渲染器从 Devil 修订 `1006c17` 的 Tiny 映射生成注入目标。使用原版宿主的后端沿用 `Display.sync`；实现 `AfterSwapFrameLimiter` 的后端可在交换缓冲区后限帧。
+## 模块
 
-桌面后端需要定制 libRocket 菜单时，实现 `DesktopMenuBackend`，并在 `DesktopGameJar.build` 的变换回调中调用 `patchDesktopMenu`。焦点递归、附加绘制和设置页的注入只在此次组包中生效。
+| 模块 | 职责 |
+| --- | --- |
+| `API` | `GameClient`、`GameUi`、`GameUiController`，以及 `GameGL` / `RenderBackend` |
+| `API-Desktop-Hook` | 原桌面宿主的启动、字体、音频、纹理等 Mixin |
+| `API-Mobile-Hook` | 校验指定 Android APK，改写 DEX 中的 GLES20 静态调用 |
+| `API-Desktop-Tools` | 校验原版桌面 JAR、应用补丁并组包 |
+| `API-Render-Tools` | 桌面 GL / Android GLES20 共用的静态调用重定向规则 |
+
+模块名与 Gradle 路径区分大小写。`Java-Doc` 聚合上述五个模块的 API 文档。
+
+## 先接入业务与 UI 契约
+
+本地构建并发布框架：
+
+```bash
+gradle build publishToMavenLocal
+```
+
+消费方的 Kotlin Gradle 配置：
+
+```kotlin
+repositories { mavenLocal() }
+dependencies {
+    implementation("com.github.RELAY-CN.RustedWarfare-Framework-Api:API:local")
+}
+```
+
+此命令默认解析 ASM-Framework 固定提交 `fd45fcc0d3`。需要联调 ASM-Framework 工作树时，先发布其 `local` 版本，再添加 `-PasmLocal`；详见[本地联调](docs/integration.md#本地联调与版本)。游戏后端项目通过 `-PframeworkLocal` 使用本地框架。
+
+宿主在渲染线程装入 UI，后续转发生命周期与输入：
+
+```kotlin
+import kim.der.relaycn.rwframework.ui.*
+
+fun attachUi(client: GameClient, host: UiHost, ui: GameUi): GameUiController {
+    // 宿主负责保证本函数及 controller 的后续调用均在渲染线程执行。
+    return GameUiController(client, host).also { it.replace(ui) }
+}
+```
+
+替换 UI 不会关闭 `GameClient`，也不意味着离开房间。线程、订阅、输入及失败处理约束见[UI 接入教程](docs/ui.md)。
+
+## 后端接入
+
+libGDX 的桌面和 Android 宿主实现 `GameClient` 与 `UiHost`，界面通过公共契约使用游戏功能。Scene2D 和 [RmlUi](https://github.com/mikke89/RmlUi) 共用这套接口；窗口、Activity、原生库与输入适配由宿主提供。
+
+兼容原版宿主的 Hook 和独立宿主的接入方式见[集成说明](docs/integration.md)。
