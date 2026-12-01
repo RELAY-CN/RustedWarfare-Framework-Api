@@ -5,10 +5,6 @@ import kim.der.relaycn.asm.api.annotation.At
 import kim.der.relaycn.asm.api.annotation.InjectionPoint
 import kim.der.relaycn.asm.api.annotation.WrapWithCondition
 
-interface AfterSwapFrameLimiter {
-    fun limitAfterSwap(fps: Int)
-}
-
 @AsmMixin("com/corrodinggames/rts/java/b")
 object FramePacingMixin {
     @JvmStatic
