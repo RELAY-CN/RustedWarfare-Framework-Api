@@ -9,7 +9,7 @@ import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.zip.ZipFile
 
-/** 保留原资源 ID 与 DEX，替换安装包标识、宿主入口及最低平台版本。 */
+/** 保留原资源 ID 与游戏类，替换安装包标识、分享 authority、宿主入口及最低平台版本。 */
 object HostedAndroidApk {
     private const val ORIGINAL = "7a4d5b042e2f07529ac041e06000efa6387dd8694ec3d128ec48e0604c467dda"
     private const val OLD_ACTIVITY = "com.corrodinggames.rts.zx.appFramework.IntroScreen"
@@ -33,7 +33,7 @@ object HostedAndroidApk {
             val manifest = zip.getInputStream(zip.getEntry("AndroidManifest.xml")).use { it.readBytes() }
             Files.write(output.resolve("AndroidManifest.xml"), patchManifest(manifest, applicationId))
             zip.getInputStream(zip.getEntry("classes.dex")).use { input ->
-                Files.newOutputStream(output.resolve("classes.dex")).use { input.copyTo(it) }
+                Files.write(output.resolve("classes.dex"), ShareAuthority.patch(input.readBytes(), applicationId))
             }
         }
         println("Android 1.15-ZX: $applicationId, official libGDX Activity, minSdk 21, original resource IDs and engine DEX retained")
@@ -100,7 +100,7 @@ object HostedAndroidApk {
                 }
                 if (element == "activity") {
                     val attribute = attributes.firstOrNull {
-                        name(it) == "name" && node.get(it + 15).toInt() == 3 && strings[node.getInt(it + 16)] == OLD_ACTIVITY
+                        name(it) == "name" && node.get(it + 15).toInt() == 3 && node.getInt(it + 16) == strings.indexOf(OLD_ACTIVITY)
                     }
                     if (attribute != null) {
                         node.putInt(attribute + 8, activityIndex); node.putInt(attribute + 16, activityIndex)
