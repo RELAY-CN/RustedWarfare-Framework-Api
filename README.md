@@ -2,7 +2,7 @@
 
 把游戏业务、展示界面和平台渲染分开：UI 通过 `GameClient` 发命令、接收快照，宿主通过 `GameUiController` 管理可替换界面；构建工具用 ASM-Framework 改写原版游戏调用。
 
-[模块与后端接入](docs/integration.md) · [实现可替换 UI](docs/ui.md) · [生成 Java-Doc](docs/java-doc.md)
+[模块与后端接入](docs/integration.md) · [实现可替换 UI](docs/ui.md) · [插件与协议扩展](docs/plugins.md) · [生成 Java-Doc](docs/java-doc.md)
 
 ![Framework 架构示意：GameUi 经公共业务契约连接游戏，平台宿主管理生命周期](docs/images/framework.svg)
 
@@ -10,7 +10,7 @@
 
 | 模块 | 职责 |
 | --- | --- |
-| `API` | `GameClient`、`GameUi`、`GameUiController`，以及 `GameGL` / `RenderBackend` |
+| `API` | 业务/UI 契约、插件生命周期与设置事务、可替换协议，以及 `GameGL` / `RenderBackend` |
 | `API-Desktop-Hook` | 原桌面宿主的启动、字体、音频、纹理等 Mixin |
 | `API-Mobile-Hook` | 校验指定 Android APK，改写 DEX 中的 GLES20 静态调用 |
 | `API-Desktop-Tools` | 校验原版桌面 JAR、应用补丁并组包 |
