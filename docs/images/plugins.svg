@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="390" viewBox="0 0 980 390" role="img" aria-labelledby="title desc">
+  <title id="title">Framework 插件扩展关系</title>
+  <desc id="desc">宿主通过 PluginServices 提供平台能力。PluginManager 加载插件，管理 UI、设置和协议租约；设置装饰客户端向 UI 暴露统一业务接口。</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#4e775b"/></marker></defs>
+  <rect width="980" height="390" rx="16" fill="#f4f7f2"/>
+  <g font-family="sans-serif" fill="#243c29" text-anchor="middle">
+    <text x="490" y="38" font-size="23">插件通过同一套业务接口扩展两端宿主</text>
+    <g fill="#fff" stroke="#4e775b" stroke-width="2">
+      <rect x="30" y="85" width="230" height="95" rx="10"/><rect x="370" y="85" width="240" height="95" rx="10"/><rect x="720" y="85" width="230" height="95" rx="10"/>
+      <rect x="30" y="265" width="230" height="85" rx="10"/><rect x="370" y="265" width="240" height="85" rx="10"/><rect x="720" y="265" width="230" height="85" rx="10"/>
+    </g>
+    <g font-size="20"><text x="145" y="123">桌面 / Android 宿主</text><text x="490" y="123">PluginManager</text><text x="835" y="123">GamePlugin</text><text x="145" y="300">GameUi</text><text x="490" y="300">PluginGameClient</text><text x="835" y="300">GameProtocol</text></g>
+    <g font-size="16"><text x="145" y="153">PluginServices 平台能力</text><text x="490" y="153">依赖 · 注册 · 租约</text><text x="835" y="153">load / close</text><text x="145" y="328">可替换界面</text><text x="490" y="328">统一设置与事务</text><text x="835" y="328">房间业务与帧回调</text></g>
+    <g stroke="#4e775b" stroke-width="2" marker-end="url(#arrow)" fill="none"><path d="M260 132H365"/><path d="M720 132H615"/><path d="M490 180V260"/><path d="M370 308H265"/><path d="M720 308H615"/><path d="M835 180V260"/></g>
+    <g font-size="15"><text x="312" y="116">提供服务</text><text x="665" y="116">注册贡献</text><text x="550" y="224">持有使用租约</text></g>
+  </g>
+</svg>

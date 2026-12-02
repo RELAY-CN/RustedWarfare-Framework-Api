@@ -68,20 +68,15 @@ fun installUi(client: GameClient, host: UiHost, ui: GameUi): GameUiController {
 
 实现 `GameUiFactory`，提供稳定 `id`，由 `create()` 返回新 `GameUi`。在资源文件 `META-INF/services/kim.der.relaycn.rwframework.ui.GameUiFactory` 中填写工厂的完整类名，确保 ServiceLoader 可以构造工厂。
 
-libGDX 宿主约定默认 id 为 `libgdx`，默认工厂是 `kim.der.relaycn.rwgdx.ui.DefaultGameUiFactory`；其他 id 通过系统属性 `rw.ui` 选择。下面是可用于宿主的显式选择示例，`defaultFactory` 由宿主传入；它不是 Controller 内建行为：
+libGDX 宿主将旧 `GameUiFactory` 描述文件统一装入内置 UI 插件，也支持由 `GamePlugin` 注册工厂。`libgdx` 对应标准 Scene2D 界面，`classic` 对应经典界面插件，`rmlui` 对应 RmlUi。选择与创建应通过插件管理器完成，避免绕过使用租约：
 
 ```kotlin
-import java.util.ServiceLoader
+import kim.der.relaycn.rwframework.plugin.PluginManager
 import kim.der.relaycn.rwframework.ui.*
 
-fun selectUi(defaultFactory: GameUiFactory): GameUi {
-    val id = System.getProperty("rw.ui", "libgdx")
-    if (id == "libgdx") return defaultFactory.create()
-    // 缺失或重复注册应暴露配置错误，避免悄悄切换到另一套界面。
-    val matches = ServiceLoader.load(GameUiFactory::class.java).filter { it.id == id }
-    require(matches.size == 1) { "Expected one GameUiFactory for '$id', found ${matches.size}" }
-    return matches.single().create()
+fun selectUi(manager: PluginManager, defaultId: String): GameUi {
+    return manager.createUi(System.getProperty("rw.ui", defaultId))
 }
 ```
 
-默认工厂属于 libGDX 项目，不随本仓库的 `API` 制品提供。RmlUi 后端实现相同接口，原生库、绘制和输入适配均位于 libGDX 项目的 `RmlUi` 模块。
+这些工厂属于 libGDX 项目，不随本仓库的 `API` 制品提供。RmlUi 后端实现相同接口，原生库、绘制和输入适配均位于 libGDX 项目的 `RmlUi` 模块。[插件生命周期与设置扩展](plugins.md)

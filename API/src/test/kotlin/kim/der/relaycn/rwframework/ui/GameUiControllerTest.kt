@@ -73,6 +73,17 @@ class GameUiControllerTest {
         assertEquals(1, next.snapshots.size)
     }
 
+    @Test fun `old close failure still releases the incoming UI`() {
+        val controller = GameUiController(Client(), Host())
+        val first = object : Ui() { override fun close() { super.close(); error("close failed") } }
+        controller.replace(first)
+        val incoming = Ui()
+        assertThrows(IllegalStateException::class.java) { controller.replace(incoming) }
+        assertEquals(1, first.closed)
+        assertEquals(1, incoming.closed)
+        controller.close()
+    }
+
     private class Client : GameClient {
         var listener: GameListener? = null
         var subscriptions = 0

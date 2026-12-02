@@ -6,12 +6,13 @@ class GameUiController(private val client: GameClient, private val host: UiHost)
     private var subscription: Subscription? = null
     private var generation = 0L
     private var paused = false
+    val showsGameBackground: Boolean get() = current?.showsGameBackground == true
 
     fun replace(ui: GameUi) {
         require(ui !== current) { "UI is already attached" }
-        detach()
-        val attachedGeneration = generation
         try {
+            detach()
+            val attachedGeneration = generation
             ui.attach(client, host)
             current = ui
             ui.resize(host.width, host.height)
