@@ -1,33 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="540" viewBox="0 0 1080 540" role="img" aria-labelledby="title desc">
-  <title id="title">Framework 业务与展示边界 · 架构示意</title>
-  <desc id="desc">宿主的 GameUiController 管理 GameUi，UI 通过 GameClient 向引擎发命令并接收快照和事件。Scene2D 与 RmlUi 共用业务接口。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="570" viewBox="0 0 1120 570" role="img" aria-labelledby="title desc">
+  <title id="title">Framework UI 命令与订阅架构</title>
+  <desc id="desc">GameUi 直接向 GameClient 提交命令。GameUiController 订阅 GameClient，经 UiHost.post 在渲染线程投递快照和事件，并管理 UI 生命周期。宿主业务适配实现 GameClient 并连接引擎。</desc>
   <defs>
-    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#557789"/></marker>
-    <style>text{font-family:Segoe UI,Microsoft YaHei,Arial,sans-serif;fill:#163042}.title{font-size:28px;font-weight:700}.label{font-size:22px;font-weight:600}.small{font-size:18px;fill:#4e6574}.line{stroke:#557789;stroke-width:2;marker-end:url(#arrow)}</style>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#557789"/></marker>
+    <style>text{font-family:Segoe UI,Microsoft YaHei,sans-serif;fill:#163042}.title{font-size:28px;font-weight:700}.label{font-size:22px;font-weight:600}.small{font-size:16px;fill:#4e6574}.line{stroke:#557789;stroke-width:2;fill:none;marker-end:url(#arrow)}</style>
   </defs>
-  <rect width="1080" height="540" rx="20" fill="#f4f8fb"/>
-  <text x="40" y="52" class="title">Framework · 业务与展示边界</text>
-  <text x="40" y="82" class="small">架构示意 / 非运行截图</text>
-  <rect x="40" y="108" width="1000" height="98" rx="12" fill="#e1edf6"/>
-  <text x="60" y="146" class="label">宿主：UiHost + GameUiController</text>
-  <text x="60" y="180" class="small">渲染线程 · 生命周期 · 输入 · UI 替换与订阅释放</text>
-  <path d="M180 214V260" class="line" fill="none"/>
-  <rect x="40" y="274" width="280" height="136" rx="12" fill="#dcefe9"/>
-  <text x="60" y="315" class="label">GameUi</text>
-  <text x="60" y="350" class="small">libGDX 默认展示层</text>
-  <text x="60" y="383" class="small">其他实现通过工厂接入</text>
-  <path d="M328 325H385" class="line" fill="none"/>
-  <path d="M385 365H328" class="line" fill="none"/>
-  <rect x="400" y="274" width="280" height="136" rx="12" fill="#dcefe9"/>
-  <text x="420" y="315" class="label">GameClient</text>
-  <text x="420" y="350" class="small">命令 → 游戏业务</text>
-  <text x="420" y="383" class="small">快照 / 事件 → UI</text>
-  <path d="M688 325H745" class="line" fill="none"/>
-  <path d="M745 365H688" class="line" fill="none"/>
-  <rect x="760" y="274" width="280" height="136" rx="12" fill="#e1edf6"/>
-  <text x="780" y="315" class="label">宿主业务适配</text>
-  <text x="780" y="350" class="small">串行送入引擎线程</text>
-  <text x="780" y="383" class="small">原版游戏业务与连接</text>
-  <rect x="40" y="442" width="1000" height="64" rx="12" fill="#fff2d9"/>
-  <text x="60" y="481" class="small">libGDX：Scene2D / RmlUi 共用 GameClient；RmlUi Linux 32/64 位原生库已编译。</text>
+  <rect width="1120" height="570" rx="20" fill="#f4f8fb"/>
+  <text x="40" y="52" class="title">Framework · UI 命令与订阅</text>
+  <text x="40" y="82" class="small">箭头标明调用或数据投递方向；UI 实现与宿主业务适配分离</text>
+  <rect x="40" y="112" width="670" height="100" rx="12" fill="#e1edf6"/>
+  <text x="62" y="150" class="label">GameUiController + UiHost</text>
+  <text x="62" y="183" class="small">渲染线程 · UI 替换 · 生命周期 · 订阅代次与释放</text>
+  <path d="M180 212V320" class="line"/>
+  <text x="200" y="250" class="small">生命周期 / 输入</text>
+  <text x="200" y="278" class="small">快照 / 事件</text>
+  <path d="M565 320V212" class="line"/>
+  <text x="590" y="250" class="small">订阅快照 / 事件</text>
+  <text x="590" y="278" class="small">经 UiHost.post</text>
+  <rect x="40" y="320" width="280" height="130" rx="12" fill="#dcefe9"/>
+  <text x="62" y="360" class="label">GameUi</text>
+  <text x="62" y="393" class="small">Scene2D / RmlUi / 其他实现</text>
+  <text x="62" y="425" class="small">展示快照 · 接受用户操作</text>
+  <path d="M320 385H420" class="line"/>
+  <text x="337" y="367" class="small">submit</text>
+  <rect x="420" y="320" width="290" height="130" rx="12" fill="#dcefe9"/>
+  <text x="442" y="360" class="label">GameClient 契约</text>
+  <text x="442" y="393" class="small">submit / snapshot / subscribe</text>
+  <text x="442" y="425" class="small">命令结果通过回调返回 UI</text>
+  <path d="M800 385H710" class="line" stroke-dasharray="6 4"/>
+  <text x="738" y="367" class="small">实现</text>
+  <rect x="800" y="320" width="280" height="130" rx="12" fill="#e1edf6"/>
+  <text x="822" y="360" class="label">宿主业务适配</text>
+  <text x="822" y="393" class="small">把命令送入引擎线程</text>
+  <text x="822" y="425" class="small">游戏业务 · 房间 · 连接</text>
+  <text x="40" y="504" class="small">Controller 不转发业务命令；UI 自行发起的异步回调需自行处理关闭与线程切换。</text>
+  <text x="40" y="538" class="small">来源：API / GameClient、GameUiController、GameUi；图中宿主和 UI 实现由消费项目提供。</text>
 </svg>

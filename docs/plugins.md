@@ -2,7 +2,7 @@
 
 [返回 README](../README.md) · [UI 契约](ui.md)
 
-`GamePlugin` 可以注册界面工厂、设置项和协议工厂。宿主提供平台服务、发现插件并创建 `PluginManager`；框架管理依赖顺序、注册冲突和使用租约。libGDX 的 `Plugin-ClassicUi` 是一个使用此接口的界面插件。
+`GamePlugin` 可以注册界面工厂、设置项和协议工厂。接入插件机制的宿主提供平台服务、发现插件并创建 `PluginManager`；框架管理依赖顺序、注册冲突和使用租约。框架提供这些契约，具体宿主是否支持外部插件及哪些插件已随包发布，应查阅对应宿主版本的文档。
 
 ![插件注册、租约和业务扩展之间的关系](images/plugins.svg)
 
@@ -38,15 +38,15 @@ fun loadPlugins(base: GameClient, host: UiHost, loader: ClassLoader): PluginMana
 
 `registerUi(factory)` 注册稳定的界面 ID。宿主通过 `manager.createUi(id)` 获取带租约的实例，再交给 `GameUiController`。创建工厂期间也持有租约，工厂不能重入卸载自身插件。`GameUi.showsGameBackground` 表示界面希望宿主显示原版背景场景。
 
-有活动 UI、协议或设置装饰器的插件不能卸载；仍被其他插件依赖的插件也不能卸载。退出顺序为 UI Controller → 设置装饰客户端 → 协议实例 → PluginManager → ClassLoader。关闭 UI 或装饰客户端不负责关闭原始业务客户端。
+有活动 UI、协议或设置装饰器的插件不能卸载；仍被其他插件依赖的插件也不能卸载。退出顺序为 UI Controller → 设置装饰客户端 → 协议实例 → PluginManager → 可关闭的平台插件 ClassLoader。原始业务客户端由宿主管理，关闭 UI 或装饰客户端不会关闭它。
 
-创建管理器的线程就是宿主线程；装载、创建、卸载和关闭均须在该线程执行。业务命令通过 `UiHost.post` 串行调度。设置装饰器退出时取消排队的保存，已经排队的旧订阅事件不会发给新订阅者。
+创建管理器的线程就是宿主线程；装载、创建、卸载和关闭均须在该线程执行。设置提交通过 `UiHost.post` 串行调度。装饰器关闭后，已排队的设置提交在执行时返回 `Rejected`；已经排队的旧订阅事件不会发给新订阅者。
 
 ## 扩展设置
 
-插件在 `load` 中调用 `registerSettings(provider)`。每个 `GameSetting.id` 必须以插件 ID 加 `.` 开头，且与所有其他设置唯一。`snapshot` 提供当前值，`prepare(values)` 先校验并返回 `SettingsTransaction`，此时不得修改设置。
+插件在 `load` 中调用 `registerSettings(provider)`。每个 `GameSetting.id` 必须以插件 ID 加 `.` 开头；命名空间和插件间重复 ID 在注册时检查，与原生设置的冲突在合并快照时检查。`snapshot` 提供当前值，`prepare(values)` 先校验并返回 `SettingsTransaction`，此时不得修改设置。
 
-宿主通过 `manager.decorateClient(base, host)` 将插件设置并入同一份 `GameSnapshot`，现有 UI 无需知道提供方。原生设置由委托客户端的 `GameSettings` 或宿主注册的同名服务提供。
+宿主通过 `manager.decorateClient(base, host)` 将插件设置并入同一份 `GameSnapshot`，现有 UI 无需知道提供方。原生设置优先使用 `PluginServices` 中的 `GameSettings` 服务，未注册时再使用委托客户端实现的 `GameSettings`。
 
 一次 `ApplySettings` 在同一个宿主调用内完成全部 prepare 和 commit。任意 commit 失败会逆序 rollback，包括部分写入后失败的事务；最后始终 close。`rollback` 必须恢复旧值及其持久化状态，不能只恢复 UI 快照。
 

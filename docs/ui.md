@@ -8,7 +8,7 @@ UI 只依赖 `API` 的业务契约，不持有原版引擎对象。宿主负责�
 
 `GameClient.snapshot()` 返回当前 `GameSnapshot`；`subscribe()` 产生快照和事件订阅，并返回需要关闭的 `Subscription`。`submit()` 异步提交 `GameCommand`，由客户端实现将业务操作串行送入引擎线程。
 
-快照包含阶段、玩家名、房间、地图和设置。命令覆盖建房 / 加入、房间配置、玩家管理、开始游戏、暂停 / 恢复、聊天与设置；`GameEvent` 用于聊天、提示、错误和加载进度。具体字段以 [GameClient.kt](../API/src/main/kotlin/kim/der/relaycn/rwframework/ui/GameClient.kt) 为准。
+快照包含阶段、玩家名、房间、地图和设置。命令覆盖建房 / 加入、房间配置、玩家管理、开始游戏、暂停 / 恢复、聊天与设置；事件用于聊天、提示、错误和加载进度。字段定义分别见 [GameSnapshot.kt](../API/src/main/kotlin/kim/der/relaycn/rwframework/ui/model/GameSnapshot.kt)、[GameCommand.kt](../API/src/main/kotlin/kim/der/relaycn/rwframework/ui/command/GameCommand.kt) 和 [GameEvent.kt](../API/src/main/kotlin/kim/der/relaycn/rwframework/ui/event/GameEvent.kt)。
 
 下面是可放入 UI 模块的建房操作。回调不假定运行于渲染线程，显示结果前通过宿主调度：
 
@@ -62,13 +62,13 @@ fun installUi(client: GameClient, host: UiHost, ui: GameUi): GameUiController {
 - `UiHost.post` 的实现须把动作送入宿主渲染线程。业务客户端可以从引擎线程通知监听器。
 - `GameUi.attach`、快照 / 事件、绘制、输入和释放均在渲染线程执行。释放自己的订阅和图形资源，避免跨线程直接操作 UI。
 - `UiInput` 的键码使用 Android / libGDX 公共键码，坐标原点在窗口左上角。`input()` 返回 `true` 表示 UI 消费了输入，宿主据此决定是否继续传给游戏。
-- `UiHost` 提供宽高、密度、文本输入请求和退出请求；平台功能由宿主实现。参数见 [GameUi.kt](../API/src/main/kotlin/kim/der/relaycn/rwframework/ui/GameUi.kt)。
+- `UiHost` 提供宽高、密度、文本输入请求和退出请求；平台功能由宿主实现。参数见 [UiHost.kt](../API/src/main/kotlin/kim/der/relaycn/rwframework/ui/UiHost.kt)。
 
 ## 提供另一个 UI 后端
 
-实现 `GameUiFactory`，提供稳定 `id`，由 `create()` 返回新 `GameUi`。在资源文件 `META-INF/services/kim.der.relaycn.rwframework.ui.GameUiFactory` 中填写工厂的完整类名，确保 ServiceLoader 可以构造工厂。
+实现 `GameUiFactory`，提供稳定 `id`，由 `create()` 返回新 `GameUi`。使用 ServiceLoader 发现 UI 的宿主，需要在资源文件 `META-INF/services/kim.der.relaycn.rwframework.ui.GameUiFactory` 中填写工厂完整类名，并确保工厂可被构造。
 
-libGDX 宿主将旧 `GameUiFactory` 描述文件统一装入内置 UI 插件，也支持由 `GamePlugin` 注册工厂。`libgdx` 对应标准 Scene2D 界面，`classic` 对应经典界面插件，`rmlui` 对应 RmlUi。选择与创建应通过插件管理器完成，避免绕过使用租约：
+接入 `PluginManager` 的宿主由 `GamePlugin` 注册工厂，再通过管理器选择与创建 UI，确保使用租约生效。旧的 ServiceLoader 工厂如需纳入插件管理，也须由宿主显式注册。以下示例针对已接入插件管理器的宿主，不代表所有 libGDX 发布版本都已采用该机制：
 
 ```kotlin
 import kim.der.relaycn.rwframework.plugin.PluginManager
@@ -79,4 +79,4 @@ fun selectUi(manager: PluginManager, defaultId: String): GameUi {
 }
 ```
 
-这些工厂属于 libGDX 项目，不随本仓库的 `API` 制品提供。RmlUi 后端实现相同接口，原生库、绘制和输入适配均位于 libGDX 项目的 `RmlUi` 模块。[插件生命周期与设置扩展](plugins.md)
+libGDX 项目提供的 `libgdx`（Scene2D）和 `rmlui` 工厂不随本仓库的 `API` 制品提供；具体发现方式与可选 ID 以所使用的宿主版本为准。RmlUi 的原生库、绘制和输入适配位于该项目的 `RmlUi` 模块。参见[插件生命周期与设置扩展](plugins.md)。
