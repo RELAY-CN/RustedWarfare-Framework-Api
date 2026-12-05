@@ -16,11 +16,13 @@
 - `API-Desktop-Tools` 在构建时加载 ASM-Framework，注册 PC Mixin，检查原版 JAR 的 SHA-256 并组包。运行游戏无需携带补丁器；不匹配的原版 JAR 会被拒绝。
 - `API-Mobile-Hook` 检查 Android 1.15-ZX APK，提取并改写其中 `classes.dex` 的 GLES20 调用，输出新的 DEX。它本身不替换 Activity，也不完成 APK 重打包与签名。
 
-独立 Android 宿主使用同模块的 `HostedAndroidApk` 替换安装包名、启动 Activity 和 FileProvider authority，同时展开原版相对组件名。分享方法中的 authority 一并改写，避免包名改变后无法分享文件。
+libGDX Android 宿主使用同模块的 [`HostedAndroidApk`](../API-Mobile-Hook/src/main/kotlin/kim/der/relaycn/rwframework/pe/HostedAndroidApk.kt) 替换安装包名、启动 Activity 和 FileProvider authority，同时展开原版相对组件名。CLI 的三个参数依次为原 APK、输出目录和应用 ID；启动类固定为 `kim.der.relaycn.rwgdx.host.RwGdxActivity`，不能仅靠这些参数改成任意宿主。分享方法中的 authority 一并改写，避免包名改变后无法分享文件。组包示例见 [libGDX Android 构建文档](https://github.com/RELAY-CN/RustedWarfare-For-libGDX/blob/main/docs/build.md#android)。
 
 合并官方 Android AAR 资源时，先用 aapt2 生成应用资源，再调用 `AndroidResourceTable`，传入原 APK、链接后的 APK 和输出 `resources.arsc` 路径。工具保留原全局字符串池与附加翻译包，将新应用包的字符串引用重定位到追加的字符串区。组包时使用该资源表和链接 APK 的 `res/`，不要直接使用 aapt2 丢弃附加包后的资源表。不支持的资源编码会终止构建。
 
 桌面 1.15 的启动器和 Slick 渲染器注入目标由 Devil 的 Tiny 映射生成，修订固定在 [Hook 构建配置](../API-Desktop-Hook/build.gradle)。使用原版宿主的后端沿用 `Display.sync`；实现 `AfterSwapFrameLimiter` 的后端可在交换缓冲区后限帧。
+
+分享方法 authority 改写与 `AndroidResourceTable` 从 Framework 提交 `f469f26` 起提供。libGDX 提交 `5aa0eeb` 默认仍依赖 `8ce4591`，该旧版直接复制原 DEX，且没有资源表工具；其 Android 组包示例也没有调用该工具。消费方需要选择 `f469f26` 或包含它的修订，并在组包任务中显式调用 `AndroidResourceTable`。仅调用 `HostedAndroidApk` 不会自动应用资源表流程；升级时应一并核对依赖配置与 Android 资源任务。
 
 已有旧桌面后端需要定制 libRocket 菜单时，可实现 `DesktopMenuBackend`，并在 `DesktopGameJar.build` 的变换回调中调用 `patchDesktopMenu`。焦点递归、附加绘制和设置页的注入只在此次组包中生效。这是兼容旧后端的路径；新的 libGDX 宿主采用下节的 `GameUi` 边界，不调用旧菜单。
 
