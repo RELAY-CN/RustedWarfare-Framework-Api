@@ -1,0 +1,173 @@
+package kim.der.relaycn.rwframework.plugin
+
+import java.net.URLClassLoader
+import java.nio.file.Files
+import java.nio.file.Path
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+
+class PluginDeclarationTest {
+    @TempDir lateinit var directory: Path
+
+    object Calls {
+        val events = mutableListOf<String>()
+        var unselectedInitializations = 0
+        var invalidInitializations = 0
+    }
+
+    class Selected : BaseGamePlugin() {
+        init { Calls.events.add("construct") }
+        override val descriptor = PluginDescriptor("selected", "1")
+        override fun load(context: PluginContext) { Calls.events.add("load") }
+        override fun close() { Calls.events.add("close") }
+    }
+
+    class Unselected : BaseGamePlugin() {
+        companion object { init { Calls.unselectedInitializations++ } }
+        override val descriptor = PluginDescriptor("unselected", "1")
+        override fun load(context: PluginContext) = error("Unselected plugin executed")
+    }
+
+    class WrongBase {
+        companion object { init { Calls.invalidInitializations++ } }
+    }
+
+    class Failing : BaseGamePlugin() {
+        init { error("Constructor failed") }
+        override val descriptor = PluginDescriptor("failing", "1", requires = setOf("selected"))
+        override fun load(context: PluginContext) = Unit
+    }
+
+    class Changing : BaseGamePlugin() {
+        override var descriptor = PluginDescriptor("changing", "1")
+        override fun load(context: PluginContext) {
+            descriptor = PluginDescriptor("selected", "2", apiVersion = 99, requires = setOf("absent"))
+        }
+        override fun close() { Calls.events.add("close-changing") }
+    }
+
+    @BeforeEach fun resetEvents() { Calls.events.clear() }
+
+    @Test
+    @DisplayName("发现声明与选择加载均不初始化未选插件")
+    fun discoversWithoutExecutingUnselectedPlugin() {
+        val index = directory.resolve(PluginDeclaration.INDEX_RESOURCE)
+        Files.createDirectories(index.parent)
+        Files.write(index, Unselected::class.java.name.toByteArray(Charsets.UTF_8))
+        val resource = directory.resolve("${PluginDeclaration.RESOURCE_PREFIX}${Unselected::class.java.name}.properties")
+        Files.createDirectories(resource.parent)
+        Files.write(resource, """
+            id=unselected
+            version=1
+            apiVersion=1
+            entryPoint=${Unselected::class.java.name}
+        """.trimIndent().toByteArray(Charsets.UTF_8))
+        URLClassLoader(arrayOf(directory.toUri().toURL()), javaClass.classLoader).use { loader ->
+            val declarations = PluginDeclaration.discover(loader) + declaration("selected", Selected::class.java)
+            PluginManager(PluginServices(emptyMap())).use { manager ->
+                manager.loadDeclared(declarations, setOf("selected"), loader)
+                assertEquals(listOf("selected"), manager.plugins().map { it.id })
+                assertEquals(listOf("construct", "load"), Calls.events)
+                assertEquals(0, Calls.unselectedInitializations)
+            }
+        }
+        assertEquals(listOf("construct", "load", "close"), Calls.events)
+    }
+
+    @Test
+    @DisplayName("整批基类验证失败时不执行任一构造器或静态初始化")
+    fun rejectsWrongBaseBeforeConstructingBatch() {
+        val declarations = listOf(declaration("selected", Selected::class.java), declaration("invalid", WrongBase::class.java))
+        PluginManager(PluginServices(emptyMap())).use { manager ->
+            assertThrows(IllegalArgumentException::class.java) {
+                manager.loadDeclared(declarations, setOf("selected", "invalid"), javaClass.classLoader)
+            }
+            assertTrue(manager.plugins().isEmpty())
+            assertTrue(Calls.events.isEmpty())
+            assertEquals(0, Calls.invalidInitializations)
+        }
+    }
+
+    @Test
+    @DisplayName("依赖及 API 版本在构造之前校验")
+    fun validatesDependenciesAndApiBeforeConstruction() {
+        val valid = declaration("selected", Selected::class.java)
+        val invalids = listOf(
+            valid.copy(descriptor = valid.descriptor.copy(apiVersion = 2)),
+            valid.copy(descriptor = valid.descriptor.copy(requires = setOf("missing"))),
+        )
+        invalids.forEach { declaration ->
+            PluginManager(PluginServices(emptyMap())).use { manager ->
+                assertThrows(RuntimeException::class.java) {
+                    manager.loadDeclared(listOf(declaration), setOf("selected"), javaClass.classLoader)
+                }
+                assertTrue(Calls.events.isEmpty())
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("构造失败会按依赖顺序回滚已激活插件")
+    fun rollsBackDependencyWhenConstructionFails() {
+        val failure = declaration("failing", Failing::class.java).copy(
+            descriptor = PluginDescriptor("failing", "1", requires = setOf("selected")),
+        )
+        PluginManager(PluginServices(emptyMap())).use { manager ->
+            assertThrows(java.lang.reflect.InvocationTargetException::class.java) {
+                manager.loadDeclared(listOf(failure, declaration("selected", Selected::class.java)),
+                    setOf("failing"), javaClass.classLoader)
+            }
+            assertTrue(manager.plugins().isEmpty())
+            assertEquals(listOf("construct", "load", "close"), Calls.events)
+        }
+    }
+
+    @Test
+    @DisplayName("伪造元数据或贡献时关闭实例并回滚注册")
+    fun rejectsRuntimeDeclarationMismatch() {
+        val valid = declaration("selected", Selected::class.java)
+        for (invalid in listOf(valid.copy(descriptor = valid.descriptor.copy(version = "2")),
+            valid.copy(uiIds = setOf("absent")))) {
+            Calls.events.clear()
+            PluginManager(PluginServices(emptyMap())).use { manager ->
+                assertThrows(IllegalArgumentException::class.java) {
+                    manager.loadDeclared(listOf(invalid), setOf("selected"), javaClass.classLoader)
+                }
+                assertTrue(manager.plugins().isEmpty())
+                assertEquals("close", Calls.events.last())
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("加载期间改变声明时拒绝覆盖此前已加载插件")
+    fun rejectsDescriptorChangesWithoutReplacingLoadedPlugin() {
+        PluginManager(PluginServices(emptyMap())).use { manager ->
+            manager.loadDeclared(listOf(declaration("selected", Selected::class.java)),
+                setOf("selected"), javaClass.classLoader)
+            assertThrows(IllegalArgumentException::class.java) {
+                manager.loadDeclared(listOf(declaration("changing", Changing::class.java)),
+                    setOf("changing"), javaClass.classLoader)
+            }
+            assertEquals(listOf(PluginDescriptor("selected", "1")), manager.plugins())
+            assertEquals(listOf("construct", "load", "close-changing"), Calls.events)
+        }
+        assertEquals(listOf("construct", "load", "close-changing", "close"), Calls.events)
+    }
+
+    @Test
+    @DisplayName("未知字段和重复贡献明确拒绝")
+    fun rejectsMalformedDeclarations() {
+        val base = "id=selected\nversion=1\napiVersion=1\nentryPoint=${Selected::class.java.name}\n"
+        for (suffix in listOf("uiIds=one,one", "uiIds=one,", "unknown=true")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                PluginDeclaration.read((base + suffix).byteInputStream())
+            }
+        }
+    }
+
+    private fun declaration(id: String, type: Class<*>) = PluginDeclaration(PluginDescriptor(id, "1"), type.name)
+}

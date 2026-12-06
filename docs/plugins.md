@@ -8,20 +8,31 @@
 
 ## 发现与装载
 
-插件实现 `GamePlugin`，提供无参构造，并在 JAR 资源 `META-INF/services/kim.der.relaycn.rwframework.plugin.GamePlugin` 中写入完整类名。`PluginDescriptor` 的 `id` 唯一，`apiVersion` 当前为 `1`；`requires` 是其他插件的 ID 集合。
+外置插件入口继承 `BaseGamePlugin`，提供公开无参构造，并在 JAR/APK 资源 `META-INF/services/kim.der.relaycn.rwframework.plugin.GamePlugin` 中写入完整类名。宿主只读取这个文本索引，不通过 `ServiceLoader` 提前实例化入口。
 
-宿主使用自己的 ClassLoader 发现实现，再调用 `loadAll`。缺失依赖、循环依赖、API 版本不匹配或重复 ID 会在调用插件前被拒绝。批次中某个 `load` 失败时，框架关闭该插件和本批已经加载的插件，保留此前已成功加载的批次。
+每个入口还必须提供唯一的 UTF-8 声明 `META-INF/rw-plugins/<全限定入口类名>.properties`，例如：
+
+```properties
+id=example.ui
+version=1.0
+apiVersion=1
+entryPoint=example.ui.ExampleUiPlugin
+uiIds=example-ui
+```
+
+`id` 唯一，`apiVersion` 当前为 `1`。可选的 `requires`、`uiIds`、`protocolIds` 是逗号分隔的 ID；省略代表空集合。声明中的 descriptor 和贡献 ID 必须与实例完全一致，不允许未知字段、重复或空列表项。旧的 `GameUiFactory` 索引不能替代插件声明。
+
+宿主先调用 `PluginDeclaration.discover` 读取声明，再将用户选定的插件 ID 传给 `loadDeclared`。所选插件及其依赖的 API、依赖关系、基类和公开构造器全部校验后，才按依赖顺序构造并加载；未选插件不执行静态初始化或构造。构造、`load` 或声明一致性校验失败时，框架关闭本批已取得的实例并回滚注册，保留此前批次。宿主直接提供已有实例时仍可使用 `loadAll`，但它不能提供实例化前校验。
 
 ```kotlin
-import java.util.ServiceLoader
 import kim.der.relaycn.rwframework.plugin.*
 import kim.der.relaycn.rwframework.ui.*
 
-fun loadPlugins(base: GameClient, host: UiHost, loader: ClassLoader): PluginManager {
+fun loadPlugins(base: GameClient, host: UiHost, loader: ClassLoader, selectedIds: Set<String>): PluginManager {
     val services = PluginServices(mapOf(GameClient::class.java to base, UiHost::class.java to host))
     val manager = PluginManager(services)
     try {
-        manager.loadAll(ServiceLoader.load(GamePlugin::class.java, loader).toList())
+        manager.loadDeclared(PluginDeclaration.discover(loader), selectedIds, loader)
         return manager
     } catch (failure: Throwable) {
         try { manager.close() } catch (cleanup: Throwable) { failure.addSuppressed(cleanup) }
@@ -32,7 +43,7 @@ fun loadPlugins(base: GameClient, host: UiHost, loader: ClassLoader): PluginMana
 
 `PluginContext.services` 按接口类型查找宿主能力。`require` 在缺少能力时明确失败，`find` 用于真正可选的服务。插件只可在 `load` 调用期间注册贡献；整个批次加载完成后，宿主才能创建 UI、协议或装饰客户端。
 
-桌面 JAR 和 Android DEX 的查找目录、代码加载器和安装方式由宿主定义。框架不会将普通 JVM JAR 自动转换为 Android DEX。插件在宿主进程内执行，拥有宿主的权限。
+桌面 JAR 和 Android DEX 的查找目录、代码加载器和安装方式由宿主定义。框架不会将普通 JVM JAR 自动转换为 Android DEX。构造器只应初始化字段，资源获取应放在 `load`，并在失败或关闭时释放。基类检查不是安全沙箱：插件在宿主进程内执行，拥有宿主的权限。
 
 ## 界面与生命周期
 
