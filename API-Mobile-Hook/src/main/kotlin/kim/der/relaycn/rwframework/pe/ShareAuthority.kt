@@ -19,7 +19,7 @@ internal object ShareAuthority {
         val pool = DexPool(dex.opcodes)
         var matches = 0
         dex.classes.forEach { type ->
-            if (type.type != "Lcom/corrodinggames/rts/zx/appFramework/d;") {
+            if (type.type != "Lcom/corrodinggames/rts/appFramework/d;") {
                 pool.internClass(type)
             } else {
                 val methods = type.methods.map { method ->
@@ -29,7 +29,7 @@ internal object ShareAuthority {
                         val body = checkNotNull(method.implementation)
                         val instructions = body.instructions.map { instruction ->
                             if (instruction.opcode == Opcode.CONST_STRING && instruction is Instruction21c &&
-                                (instruction.reference as StringReference).string == "com.corrodinggames.rts.zx.fileProvider") {
+                                (instruction.reference as StringReference).string == "com.corrodinggames.rts.fileProvider") {
                                 matches++
                                 ImmutableInstruction21c(Opcode.CONST_STRING, instruction.registerA,
                                     ImmutableStringReference("$applicationId.fileProvider"))

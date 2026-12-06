@@ -11,10 +11,10 @@ import java.util.zip.ZipFile
 
 /** 保留原资源 ID 与游戏类，替换安装包标识、分享 authority、宿主入口及最低平台版本。 */
 object HostedAndroidApk {
-    private const val ORIGINAL = "7a4d5b042e2f07529ac041e06000efa6387dd8694ec3d128ec48e0604c467dda"
-    private const val OLD_ACTIVITY = "com.corrodinggames.rts.zx.appFramework.IntroScreen"
+    private const val ORIGINAL = "3f2da87c881ea0dd62d536066e62003fa14d434d265f47c6ba6d80ff5bb83d9e"
+    private const val OLD_ACTIVITY = "com.corrodinggames.rts.appFramework.IntroScreen"
     private const val ACTIVITY = "kim.der.relaycn.rwgdx.host.RwGdxActivity"
-    private const val ORIGINAL_PACKAGE = "com.corrodinggames.rts.zx"
+    private const val ORIGINAL_PACKAGE = "com.corrodinggames.rts"
 
     @JvmStatic fun main(args: Array<String>) {
         require(args.size == 3) { "Expected original APK, output directory and application ID" }
@@ -36,7 +36,7 @@ object HostedAndroidApk {
                 Files.write(output.resolve("classes.dex"), ShareAuthority.patch(input.readBytes(), applicationId))
             }
         }
-        println("Android 1.15-ZX: $applicationId, official libGDX Activity, minSdk 21, original resource IDs and engine DEX retained")
+        println("Android 1.15: $applicationId, official libGDX Activity, minSdk 21, original resource IDs and engine DEX retained")
     }
 
     internal fun patchManifest(source: ByteArray, applicationId: String): ByteArray {

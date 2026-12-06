@@ -26,16 +26,16 @@ class ShareAuthorityTest {
         val share = target.methods.single { it.name == "a" }
         val values = share.implementation!!.instructions.filterIsInstance<ReferenceInstruction>()
             .map { (it.reference as StringReference).string }
-        assertEquals(listOf("com.corrodinggames.rts.relaycn.libgdx.fileProvider", "com.corrodinggames.rts.zx.demo.fileProvider"), values)
+        assertEquals(listOf("com.corrodinggames.rts.relaycn.libgdx.fileProvider", "com.corrodinggames.rts.demo.fileProvider"), values)
         val other = target.methods.single { it.name == "other" }
-        assertEquals("com.corrodinggames.rts.zx.fileProvider",
+        assertEquals("com.corrodinggames.rts.fileProvider",
             ((other.implementation!!.instructions.first() as ReferenceInstruction).reference as StringReference).string)
         assertThrows(IllegalStateException::class.java) { ShareAuthority.patch(result, "some.other.package") }
     }
 
     private fun fixture(): ByteArray {
-        val name = "Lcom/corrodinggames/rts/zx/appFramework/d;"
-        val instructions = listOf("com.corrodinggames.rts.zx.fileProvider", "com.corrodinggames.rts.zx.demo.fileProvider").map {
+        val name = "Lcom/corrodinggames/rts/appFramework/d;"
+        val instructions = listOf("com.corrodinggames.rts.fileProvider", "com.corrodinggames.rts.demo.fileProvider").map {
             ImmutableInstruction21c(Opcode.CONST_STRING, 0, ImmutableStringReference(it))
         } + ImmutableInstruction10x(Opcode.RETURN_VOID)
         fun method(methodName: String) = ImmutableMethod(name, methodName,

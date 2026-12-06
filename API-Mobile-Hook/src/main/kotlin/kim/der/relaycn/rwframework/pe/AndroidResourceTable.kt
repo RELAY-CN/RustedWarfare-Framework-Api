@@ -29,10 +29,11 @@ object AndroidResourceTable {
         val offset = i32(originalPool, 8)
         val count = i32(linkedPool, 8)
         val auxiliary = old.filter { u16(it, 0) == 0x200 && i32(it, 8) != 0x7f }
-        require(auxiliary.isNotEmpty()) { "Original auxiliary resources missing" }
         require(added.count { u16(it, 0) == 0x200 } == 1) { "Expected one linked application package" }
         val app = added.single { u16(it, 0) == 0x200 }.copyOf()
         require(i32(app, 8) == 0x7f)
+        // 标准 APK 没有附加包，无需重定位；保留 aapt2 已链接的表及其字符串索引。
+        if (auxiliary.isEmpty()) return linked.copyOf()
         var position = u16(app, 2)
         while (position < app.size) {
             val size = checkedSize(app, position)

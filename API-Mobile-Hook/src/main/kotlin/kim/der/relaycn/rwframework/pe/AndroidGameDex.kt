@@ -11,9 +11,9 @@ import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.zip.ZipFile
 
-/** 原版 1.15-ZX 把游戏代码放在单个 classes.dex 中。 */
+/** 原版 1.15 把游戏代码放在单个 classes.dex 中。 */
 object AndroidGameDex {
-    private const val ORIGINAL = "7a4d5b042e2f07529ac041e06000efa6387dd8694ec3d128ec48e0604c467dda"
+    private const val ORIGINAL = "3f2da87c881ea0dd62d536066e62003fa14d434d265f47c6ba6d80ff5bb83d9e"
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -39,6 +39,6 @@ object AndroidGameDex {
         } finally {
             Files.deleteIfExists(result)
         }
-        println("Android 1.15-ZX: redirected GLES20 calls in classes.dex")
+        println("Android 1.15: redirected GLES20 calls in classes.dex")
     }
 }

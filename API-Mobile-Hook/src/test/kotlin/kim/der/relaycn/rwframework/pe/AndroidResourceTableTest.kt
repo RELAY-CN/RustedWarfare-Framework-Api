@@ -3,9 +3,21 @@ package kim.der.relaycn.rwframework.pe
 import java.nio.ByteBuffer
 import java.nio.ByteOrder.LITTLE_ENDIAN
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 
 class AndroidResourceTableTest {
+    @Test
+    @DisplayName("标准 APK 直接保留链接资源表并拒绝错误包 ID")
+    fun preservesLinkedTableForStandardApk() {
+        val original = table(pool("原版"), resourcePackage(0x7f, 0, 0))
+        val linked = table(pool("新增", "图像路径"), resourcePackage(0x7f, 1, 0))
+        assertArrayEquals(linked, AndroidResourceTable.preserve(original, linked))
+        assertThrows(IllegalArgumentException::class.java) {
+            AndroidResourceTable.preserve(original, table(pool("错误包"), resourcePackage(0x17, 0, 0)))
+        }
+    }
+
     @Test fun `preserves auxiliary bytes and relocates both simple and bag strings`() {
         val auxiliary = resourcePackage(0x17, 0, 1)
         val linkedApp = resourcePackage(0x7f, 1, 0)
