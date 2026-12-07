@@ -10,7 +10,7 @@ class PluginGameClient internal constructor(
     private val providers: List<PluginSettings>,
     private val gameSettings: GameSettings? = delegate as? GameSettings,
     private val release: () -> Unit
-) : GameClient, AutoCloseable {
+) : GameClient, GameContent, AutoCloseable {
     private val thread = Thread.currentThread()
     private val listeners = CopyOnWriteArrayList<GameListener>()
     @Volatile private var closed = false
@@ -31,6 +31,21 @@ class PluginGameClient internal constructor(
         check(settings.map { it.id }.toSet().size == settings.size) { "Plugin and game setting IDs collide" }
         return base.copy(settings = settings)
     }
+    override fun content(): GameContentSnapshot = (delegate as? GameContent)?.content() ?: GameContentSnapshot()
+
+    override fun request(request: GameContentRequest, completion: (GameContentResult) -> Unit) = host.post(Runnable {
+        if (closed) {
+            completion(GameContentResult.Rejected("客户端已关闭"))
+            return@Runnable
+        }
+        val service = delegate as? GameContent
+        if (service == null || request.capability !in service.content().capabilities) {
+            completion(GameContentResult.Rejected("当前宿主不支持此操作"))
+            return@Runnable
+        }
+        service.request(request, completion)
+    })
+
     override fun subscribe(listener: GameListener): Subscription {
         check(!closed)
         listeners.add(listener)
