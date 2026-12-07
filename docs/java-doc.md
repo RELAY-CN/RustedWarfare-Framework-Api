@@ -4,6 +4,6 @@
 
 `RenderBackend` 与 `GameGL` 位于 `API`；`GameClient`、`GameUi` 和 `GameUiController` 位于该模块的 `kim.der.relaycn.rwframework.ui` 包。
 
-`Java-Doc` 只跟踪生成配置 `build.gradle.kts`，生成的页面保留在本地，不纳入版本控制。
+[Java-Doc 模块](../Java-Doc/README.md)保存生成配置与模块介绍，生成的页面保留在本地，不纳入版本控制。
 
 [返回 README](../README.md) · [UI 接入教程](ui.md)

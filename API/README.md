@@ -1,0 +1,32 @@
+# API
+
+Framework 的公共契约模块，为游戏宿主、界面和插件提供业务命令、状态快照、生命周期及渲染接口。宿主实现游戏与平台能力，UI 通过这些接口调用业务。
+
+[项目概览](../README.md) · [UI 接入](../docs/ui.md) · [插件与协议](../docs/plugins.md)
+
+![公共契约连接 UI、平台宿主与原版游戏](../docs/images/framework.svg)
+
+## 主要入口
+
+| 入口 | 用途 |
+| --- | --- |
+| `GameClient` | 提交命令、读取快照和订阅业务事件 |
+| `GameUi`、`UiHost`、`GameUiController` | 展示、平台调度、输入和 UI 生命周期 |
+| `GameContent` | 宿主提供的地图、存档、回放等内容能力 |
+| `PluginDeclaration`、`PluginManager` | 声明发现、按需装载、注册与使用租约 |
+| `GameProtocol` | 协议客户端及帧前后回调 |
+| `GameGL`、`RenderBackend` | 静态绘图桥与平台实现 |
+
+源码位于 `src/main/kotlin/kim/der/relaycn/rwframework/`。UI 的订阅、切换和线程约束见 UI 接入文档，插件声明格式见插件文档。
+
+## 构建与接入
+
+从仓库根目录运行，环境要求见根 README。
+
+```bash
+gradle :API:test :API:jar :API:publishToMavenLocal
+```
+
+JAR 位于 `API/build/libs/`，默认本地坐标为 `com.github.RELAY-CN.RustedWarfare-Framework-Api:API:local`。版本可由 `frameworkVersion` 指定。模块继承根构建配置，目标字节码为 Java 8。
+
+宿主须串行执行游戏命令，并在渲染线程调用 Controller。使用 `GameGL` 时，发行包应登记恰好一个 `RenderBackend` 服务实现。接口和类型文档可通过 [Java-Doc](../Java-Doc/README.md) 生成。

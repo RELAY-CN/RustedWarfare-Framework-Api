@@ -42,7 +42,7 @@ libGDX 提交 `ac597bf` 的桌面和 Android 宿主默认选择 `classic`；`Def
 
 ## 本地联调与版本
 
-默认 ASM-Framework 依赖固定为 JitPack 提交 `fd45fcc0d3`。框架默认版本为 `local`；模块目录、Gradle 路径和本地 Maven artifactId 均使用 `API`、`API-Desktop-Hook`、`API-Mobile-Hook`、`API-Desktop-Tools`、`API-Render-Tools`。
+默认 ASM-Framework 依赖固定为 JitPack 提交 `7ccece8be8`。框架默认版本为 `local`；模块目录、Gradle 路径和本地 Maven artifactId 均使用 `API`、`API-Desktop-Hook`、`API-Mobile-Hook`、`API-Desktop-Tools`、`API-Render-Tools`。
 
 若需使用 ASM-Framework 当前工作树，先在 ASM-Framework 仓库执行：
 

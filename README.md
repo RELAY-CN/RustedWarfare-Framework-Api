@@ -10,11 +10,12 @@
 
 | 模块 | 职责 |
 | --- | --- |
-| `API` | 业务/UI 契约、插件生命周期与设置事务、可替换协议，以及 `GameGL` / `RenderBackend` |
-| `API-Desktop-Hook` | 原桌面宿主的启动、字体、音频、纹理等 Mixin |
-| `API-Mobile-Hook` | 校验指定 Android APK，改写 DEX 中的 GLES20 静态调用 |
-| `API-Desktop-Tools` | 校验原版桌面 JAR、应用补丁并组包 |
-| `API-Render-Tools` | 桌面 GL / Android GLES20 共用的静态调用重定向规则 |
+| [API](API/README.md) | 业务/UI 契约、插件生命周期与设置事务、可替换协议，以及 `GameGL` / `RenderBackend` |
+| [API-Desktop-Hook](API-Desktop-Hook/README.md) | 原桌面宿主的启动、字体、音频、纹理等 Mixin |
+| [API-Mobile-Hook](API-Mobile-Hook/README.md) | 校验指定 Android APK，改写 DEX 中的 GLES20 静态调用 |
+| [API-Desktop-Tools](API-Desktop-Tools/README.md) | 校验原版桌面 JAR、应用补丁并组包 |
+| [API-Render-Tools](API-Render-Tools/README.md) | 桌面 GL / Android GLES20 共用的静态调用重定向规则 |
+| [Java-Doc](Java-Doc/README.md) | 聚合五个模块的类型与接口文档 |
 
 模块名与 Gradle 路径区分大小写。`Java-Doc` 聚合上述五个模块的 API 文档。
 
@@ -37,7 +38,7 @@ dependencies {
 }
 ```
 
-此命令默认解析 ASM-Framework 固定提交 `fd45fcc0d3`。需要联调 ASM-Framework 工作树时，先发布其 `local` 版本，再添加 `-PasmLocal`；详见[本地联调](docs/integration.md#本地联调与版本)。游戏后端项目通过 `-PframeworkLocal` 使用本地框架。
+此命令默认解析 ASM-Framework 固定提交 `7ccece8be8`。需要联调 ASM-Framework 工作树时，先发布其 `local` 版本，再添加 `-PasmLocal`；详见[本地联调](docs/integration.md#本地联调与版本)。游戏后端项目通过 `-PframeworkLocal` 使用本地框架。
 
 宿主在渲染线程装入 UI，后续转发生命周期与输入：
 
