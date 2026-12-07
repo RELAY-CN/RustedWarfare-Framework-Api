@@ -1,24 +1,26 @@
 package kim.der.relaycn.rwframework.patch
 
-import kim.der.relaycn.asm.api.annotation.AsmMixin
 import kim.der.relaycn.asm.data.AsmInfo
+import kim.der.relaycn.asm.data.MixinAnnotations
+import kim.der.relaycn.asm.data.MixinClass
 import kim.der.relaycn.asm.transformer.AsmTransformer
 import kim.der.relaycn.asm.transformer.TargetClassContext
 import kim.der.relaycn.asm.utils.transformer.ClassFileSource
 import kim.der.relaycn.asm.utils.transformer.ClassHierarchy
-import kim.der.relaycn.rwframework.desktop.FocusMixin
-import kim.der.relaycn.rwframework.desktop.MenuRenderMixin
-import kim.der.relaycn.rwframework.desktop.SettingsMixin
 
 /** 只对本次组包启用菜单补丁，避免全局 AsmRegistry 影响同一 JVM 的其他后端。 */
 private object MenuTransformer : AsmTransformer() {
-    private val mixins = listOf(FocusMixin::class.java, MenuRenderMixin::class.java, SettingsMixin::class.java)
-        .associateBy { it.getAnnotation(AsmMixin::class.java).value }
+    private val mixinSource = ClassFileSource.fromLoader(MenuTransformer::class.java.classLoader)
+    private val mixins = listOf("FocusMixin", "MenuRenderMixin", "SettingsMixin")
+        .map { name ->
+            val internalName = "kim/der/relaycn/rwframework/desktop/$name"
+            MixinClass.read(requireNotNull(mixinSource.read(internalName)) { "Missing Mixin: $internalName" }, mixinSource)
+        }.associateBy { requireNotNull(it.getAnnotation(MixinAnnotations.ASM_MIXIN)).value }
 
-    override fun transform(className: String, classfileBuffer: ByteArray, loader: ClassLoader?): ByteArray {
+    override fun transform(className: String, classfileBuffer: ByteArray, source: ClassFileSource): ByteArray {
         val mixin = mixins[className] ?: return classfileBuffer
         val (node, reader) = readClassWithReader(className, classfileBuffer)
-        val hierarchy = ClassHierarchy(ClassFileSource.fromLoader(loader), node)
+        val hierarchy = ClassHierarchy(source, node)
         check(TargetClassContext(className, node, AsmInfo(mixin, listOf(className)), hierarchy).applyAsm()) {
             "Menu mixin ${mixin.simpleName} did not transform $className"
         }
@@ -27,4 +29,4 @@ private object MenuTransformer : AsmTransformer() {
 }
 
 fun patchDesktopMenu(type: String, bytes: ByteArray, hierarchy: ClassLoader): ByteArray =
-    MenuTransformer.transform(type, bytes, hierarchy)
+    MenuTransformer.transform(type, bytes, ClassFileSource.fromLoader(hierarchy))
