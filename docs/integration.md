@@ -20,7 +20,7 @@ libGDX Android 宿主使用同模块的 [`HostedAndroidApk`](../API-Mobile-Hook/
 
 合并官方 Android AAR 资源时，先用 aapt2 生成应用资源，再调用 `AndroidResourceTable`，传入原 APK、链接后的 APK 和输出 `resources.arsc` 路径。工具保留原全局字符串池与附加翻译包，将新应用包的字符串引用重定位到追加的字符串区。组包时使用该资源表和链接 APK 的 `res/`，不要直接使用 aapt2 丢弃附加包后的资源表。不支持的资源编码会终止构建。
 
-桌面 1.15 的启动器和 Slick 渲染器注入目标由 Devil 的 Tiny 映射生成，修订固定在 [Hook 构建配置](../API-Desktop-Hook/build.gradle)。使用原版宿主的后端沿用 `Display.sync`；实现 `AfterSwapFrameLimiter` 的后端可在交换缓冲区后限帧。
+桌面 1.15 的启动器、Slick 渲染器与游戏容器、公共 libRocket 注入目标由 Devil 的 Tiny 映射生成，修订固定在 [Hook 构建配置](../API-Desktop-Hook/build.gradle)。使用原版宿主的后端沿用 `Display.sync`；实现 `AfterSwapFrameLimiter` 的后端可在交换缓冲区后限帧。
 
 分享方法 authority 改写与 `AndroidResourceTable` 从 Framework 提交 `f469f26` 起提供。libGDX 的 Kotlin DSL 构建版本 `882c25f` 默认依赖 `c0e312005e`，Android 的 `patchGame` 调用 `HostedAndroidApk`，`assembleUnsigned` 依赖 `preserveTranslationResources`，最终写入合并后的 `resources.arsc`。自定义组包仍需显式安排资源表处理；单独调用 `HostedAndroidApk` 不会完成这一步。
 

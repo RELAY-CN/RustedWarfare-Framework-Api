@@ -9,7 +9,7 @@ java {
 }
 
 // Tiny 文件固定到已复核的 Devil 提交，消费后端只需已编译的框架模块。
-def devilRevision = 'd602eef0fb81f7888ac8eda2d08c0dff941db1ab'
+def devilRevision = '6c08f22610e2b61c74c351be10df3e9c4a005903'
 repositories {
     exclusiveContent {
         forRepository {
@@ -34,8 +34,11 @@ def generateTargets = tasks.register('generateDesktopTargets') {
         def named = tree.getNamespaceId('named')
         if (tree.srcNamespace != 'official' || named < 0) throw new GradleException('Expected official -> named Devil mappings')
         def source = new StringBuilder('package kim.der.relaycn.rwframework.desktop;\n\npublic final class DesktopTargets {\n')
-        ['DesktopLauncher', 'SlickRenderer'].each { name ->
-            def original = tree.getClass("com/corrodinggames/rts/java/${name}".toString(), named)?.srcName
+        [DesktopLauncher: 'com/corrodinggames/rts/java/DesktopLauncher',
+         SlickRenderer: 'com/corrodinggames/rts/java/SlickRenderer',
+         SlickGameContainer: 'com/corrodinggames/rts/java/SlickGameContainer',
+         CommonLibRocket: 'com/corrodinggames/librocket/CommonLibRocket'].each { name, mapped ->
+            def original = tree.getClass(mapped, named)?.srcName
             if (!(original ==~ /[a-zA-Z0-9_\/]+/)) throw new GradleException("Missing or invalid Devil target: $name")
             source.append("    public static final String ${name} = \"${original}\";\n")
         }

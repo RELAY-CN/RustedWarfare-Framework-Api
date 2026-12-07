@@ -4,7 +4,7 @@ import kim.der.relaycn.asm.api.annotation.AsmInject
 import kim.der.relaycn.asm.api.annotation.AsmMixin
 import kim.der.relaycn.asm.api.annotation.InjectionPoint
 
-@AsmMixin("com/corrodinggames/librocket/b")
+@AsmMixin(DesktopTargets.CommonLibRocket)
 class BattleroomFontMixin {
     @AsmInject(
         method = "newDocumentLoaded(Lcom/ElementDocument;)V",

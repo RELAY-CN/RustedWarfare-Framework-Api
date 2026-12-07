@@ -5,7 +5,7 @@ import kim.der.relaycn.asm.api.annotation.At
 import kim.der.relaycn.asm.api.annotation.InjectionPoint
 import kim.der.relaycn.asm.api.annotation.WrapWithCondition
 
-@AsmMixin("com/corrodinggames/rts/java/b")
+@AsmMixin(DesktopTargets.SlickGameContainer)
 object FramePacingMixin {
     @JvmStatic
     @WrapWithCondition(

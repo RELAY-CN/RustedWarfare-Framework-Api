@@ -9,7 +9,8 @@ import kim.der.relaycn.asm.api.annotation.Redirect
 object SettingsMixin {
     @JvmStatic
     @Redirect(method = "open(Ljava/lang/String;Ljava/lang/Object;)V",
-        at = At(InjectionPoint.INVOKE, target = "com/corrodinggames/librocket/b.setDocument(Ljava/lang/String;Ljava/util/HashMap;)Lcom/ElementDocument;"),
+        at = At(InjectionPoint.INVOKE, target = DesktopTargets.CommonLibRocket +
+            ".setDocument(Ljava/lang/String;Ljava/util/HashMap;)Lcom/ElementDocument;"),
         require = 1, allow = 1)
     fun openDocument(rocket: Any, path: String?, metadata: HashMap<*, *>?): Any? =
         menu.openDocument(rocket, path, metadata)
