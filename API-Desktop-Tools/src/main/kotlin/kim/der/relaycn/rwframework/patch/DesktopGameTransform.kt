@@ -10,11 +10,10 @@ internal class DesktopGameTransform {
     private val processor = AsmProcessor()
 
     init {
-        listOf("StartupMixin", "AudioCloseMixin", "BattleroomFontMixin", "UiFrameMixin", "TextureMixin", "FramePacingMixin")
-            .forEach { name ->
-                val internalName = "kim/der/relaycn/rwframework/desktop/$name"
-                AsmRegistry.register(requireNotNull(mixinSource.read(internalName)) { "Missing Mixin: $internalName" }, mixinSource)
-            }
+        // Class literal 允许加载声明类，注册内部仍读 classfile，不初始化这些 Kotlin object。
+        listOf(StartupMixin::class.java, AudioCloseMixin::class.java, BattleroomFontMixin::class.java,
+            UiFrameMixin::class.java, TextureMixin::class.java, FramePacingMixin::class.java)
+            .forEach(AsmRegistry::register)
     }
 
     fun apply(type: String, bytes: ByteArray, hierarchy: ClassLoader): ByteArray {
@@ -26,8 +25,6 @@ internal class DesktopGameTransform {
     }
 
     private companion object {
-        // 入口资源身份保持稳定，重复创建转换器不会重复注册同一 Mixin。
-        val mixinSource = ClassFileSource.fromLoader(DesktopGameTransform::class.java.classLoader)
         val renderTargets = setOf(
             DesktopTargets.SlickRenderer,
             "org/newdawn/slick/AppletGameContainer\$Container",

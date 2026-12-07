@@ -13,7 +13,7 @@ configure(subprojects.findAll { it.path != ':Java-Doc' }) {
     version = providers.gradleProperty('frameworkVersion').getOrElse('local')
     def asmLocal = providers.gradleProperty('asmLocal').isPresent()
     def asmGroup = asmLocal ? 'kim.der.relay-cn' : 'com.github.RELAY-CN'
-    ext.asmFramework = "${asmGroup}:ASM-Framework:${asmLocal ? 'local' : 'cef42ceaaf'}"
+    ext.asmFramework = "${asmGroup}:ASM-Framework:${asmLocal ? 'local' : '7ccece8be8'}"
     repositories {
         mavenCentral()
         exclusiveContent {

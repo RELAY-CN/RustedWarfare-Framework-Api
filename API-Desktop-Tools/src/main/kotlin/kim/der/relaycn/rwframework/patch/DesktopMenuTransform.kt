@@ -7,15 +7,16 @@ import kim.der.relaycn.asm.transformer.AsmTransformer
 import kim.der.relaycn.asm.transformer.TargetClassContext
 import kim.der.relaycn.asm.utils.transformer.ClassFileSource
 import kim.der.relaycn.asm.utils.transformer.ClassHierarchy
+import kim.der.relaycn.rwframework.desktop.FocusMixin
+import kim.der.relaycn.rwframework.desktop.MenuRenderMixin
+import kim.der.relaycn.rwframework.desktop.SettingsMixin
 
 /** 只对本次组包启用菜单补丁，避免全局 AsmRegistry 影响同一 JVM 的其他后端。 */
 private object MenuTransformer : AsmTransformer() {
-    private val mixinSource = ClassFileSource.fromLoader(MenuTransformer::class.java.classLoader)
-    private val mixins = listOf("FocusMixin", "MenuRenderMixin", "SettingsMixin")
-        .map { name ->
-            val internalName = "kim/der/relaycn/rwframework/desktop/$name"
-            MixinClass.read(requireNotNull(mixinSource.read(internalName)) { "Missing Mixin: $internalName" }, mixinSource)
-        }.associateBy { requireNotNull(it.getAnnotation(MixinAnnotations.ASM_MIXIN)).value }
+    // 类型引用可重构；成员及注解解析仍走 classfile，不读取 object.INSTANCE。
+    private val mixins = listOf(FocusMixin::class.java, MenuRenderMixin::class.java, SettingsMixin::class.java)
+        .map(MixinClass::read)
+        .associateBy { requireNotNull(it.getAnnotation(MixinAnnotations.ASM_MIXIN)).value }
 
     override fun transform(className: String, classfileBuffer: ByteArray, source: ClassFileSource): ByteArray {
         val mixin = mixins[className] ?: return classfileBuffer
