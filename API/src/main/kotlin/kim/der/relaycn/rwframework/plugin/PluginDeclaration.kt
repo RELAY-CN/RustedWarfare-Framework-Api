@@ -47,7 +47,8 @@ data class PluginDeclaration(
         /** 枚举 JAR/APK 的声明资源，不实例化服务提供者或执行静态初始化。 */
         fun discover(loader: ClassLoader): List<PluginDeclaration> {
             val entries = loader.getResources(INDEX_RESOURCE).toList().flatMap { url ->
-                url.openStream().bufferedReader(Charsets.UTF_8).use { input ->
+                // 归档可能刚被替换；禁用 URL 全局 JAR 缓存，关闭输入后不得继续占用旧文件。
+                url.openConnection().apply { useCaches = false }.getInputStream().bufferedReader(Charsets.UTF_8).use { input ->
                     input.readLines().map { it.substringBefore('#').trim() }.filter(String::isNotEmpty)
                 }
             }.distinct()
@@ -57,7 +58,7 @@ data class PluginDeclaration(
                 }
                 val resources = loader.getResources("$RESOURCE_PREFIX$entry.properties").toList()
                 require(resources.size == 1) { "Expected one declaration for $entry, found ${resources.size}" }
-                resources.single().openStream().use(::read).also {
+                resources.single().openConnection().apply { useCaches = false }.getInputStream().use(::read).also {
                     require(it.entryPoint == entry) { "Plugin index and declaration disagree: $entry" }
                 }
             }

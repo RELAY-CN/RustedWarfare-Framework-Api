@@ -170,4 +170,26 @@ class PluginDeclarationTest {
     }
 
     private fun declaration(id: String, type: Class<*>) = PluginDeclaration(PluginDescriptor(id, "1"), type.name)
+
+    @Test
+    @DisplayName("声明扫描关闭归档句柄且替换后读取新版本")
+    fun releasesArchiveAndReadsReplacement() {
+        val archive = directory.resolve("plugin.apk")
+        for (version in listOf("1", "2")) {
+            java.util.jar.JarOutputStream(Files.newOutputStream(archive)).use { zip ->
+                val resources = mapOf(PluginDeclaration.INDEX_RESOURCE to "sample.Plugin",
+                    "${PluginDeclaration.RESOURCE_PREFIX}sample.Plugin.properties" to
+                        "id=sample\nversion=$version\napiVersion=1\nentryPoint=sample.Plugin\n")
+                resources.forEach { (name, value) ->
+                    zip.putNextEntry(java.util.jar.JarEntry(name))
+                    zip.write(value.toByteArray(Charsets.UTF_8)); zip.closeEntry()
+                }
+            }
+            URLClassLoader(arrayOf(archive.toUri().toURL()), null).use {
+                assertEquals(version, PluginDeclaration.discover(it).single().descriptor.version)
+            }
+            Files.delete(archive)
+            assertFalse(Files.exists(archive))
+        }
+    }
 }

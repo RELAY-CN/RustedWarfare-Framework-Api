@@ -14,6 +14,8 @@ object HostedAndroidApk {
     private const val ORIGINAL = "3f2da87c881ea0dd62d536066e62003fa14d434d265f47c6ba6d80ff5bb83d9e"
     private const val OLD_ACTIVITY = "com.corrodinggames.rts.appFramework.IntroScreen"
     private const val ACTIVITY = "kim.der.relaycn.rwgdx.host.RwGdxActivity"
+    private const val PICKER = "kim.der.relaycn.rwgdx.host.PluginPickerActivity"
+    private const val PLUGIN_ACTION = "kim.der.relaycn.rwframework.CONFIGURE_PLUGIN"
     private const val ORIGINAL_PACKAGE = "com.corrodinggames.rts"
 
     @JvmStatic fun main(args: Array<String>) {
@@ -47,6 +49,11 @@ object HostedAndroidApk {
         var activityIndex = -1
         var applicationIndex = -1
         var authorityIndex = -1
+        var pickerIndex = -1
+        var queryIndex = -1
+        var hostActivity: ByteArray? = null
+        var hosts = 0
+        var queries = 0
         var componentNames = emptyMap<String, Int>()
         var launchers = 0
         var packages = 0
@@ -65,9 +72,13 @@ object HostedAndroidApk {
                 activityIndex = strings.size
                 applicationIndex = activityIndex + 1
                 authorityIndex = activityIndex + 2
+                pickerIndex = activityIndex + 3
+                queryIndex = activityIndex + 4
+                val additions = listOf(ACTIVITY, applicationId, "$applicationId.fileProvider", PICKER,
+                    "queries", "intent", "action", PLUGIN_ACTION)
                 val relativeNames = strings.filter { it.startsWith(".") }.distinct()
-                componentNames = relativeNames.mapIndexed { index, name -> name to activityIndex + 3 + index }.toMap()
-                (listOf(ACTIVITY, applicationId, "$applicationId.fileProvider") + relativeNames.map { ORIGINAL_PACKAGE + it }).forEach {
+                componentNames = relativeNames.mapIndexed { index, name -> name to activityIndex + additions.size + index }.toMap()
+                (additions + relativeNames.map { ORIGINAL_PACKAGE + it }).forEach {
                     chunk = StringPool(chunk).append(it)
                 }
             } else if (type == 0x102) {
@@ -83,6 +94,19 @@ object HostedAndroidApk {
                 fun name(at: Int) = strings[node.getInt(at + 4)]
                 fun replace(at: Int, index: Int) {
                     node.putInt(at + 8, index); node.putInt(at + 16, index)
+                }
+                if (element == "application") {
+                    // Android 11+ 只查询声明插件配置动作的应用，不申请枚举全部应用的权限。
+                    val namespace = strings.indexOf("http://schemas.android.com/apk/res/android")
+                    val nameIndex = strings.indexOf("name")
+                    check(namespace >= 0 && nameIndex >= 0)
+                    chunks.add(elementStart(queryIndex))
+                    chunks.add(elementStart(queryIndex + 1))
+                    chunks.add(elementStart(queryIndex + 2, intArrayOf(namespace, nameIndex, queryIndex + 3)))
+                    chunks.add(elementEnd(queryIndex + 2))
+                    chunks.add(elementEnd(queryIndex + 1))
+                    chunks.add(elementEnd(queryIndex))
+                    queries++
                 }
                 if (element == "manifest") attributes.firstOrNull { name(it) == "package" }?.let {
                     check(strings[node.getInt(it + 16)] == ORIGINAL_PACKAGE) { "Unexpected original package" }
@@ -103,9 +127,15 @@ object HostedAndroidApk {
                         name(it) == "name" && node.get(it + 15).toInt() == 3 && node.getInt(it + 16) == strings.indexOf(OLD_ACTIVITY)
                     }
                     if (attribute != null) {
-                        node.putInt(attribute + 8, activityIndex); node.putInt(attribute + 16, activityIndex)
+                        replace(attribute, pickerIndex)
                         attributes.firstOrNull { name(it) == "screenOrientation" }?.let {
                             node.putInt(it + 8, -1); node.put(it + 15, 0x10); node.putInt(it + 16, 0)
+                        }
+                        // 原 launcher 的属性保留给两个 Activity，游戏入口不复制 MAIN/LAUNCHER 过滤器。
+                        hostActivity = chunk.copyOf().also {
+                            ByteBuffer.wrap(it).order(LITTLE_ENDIAN).apply {
+                                putInt(attribute + 8, activityIndex); putInt(attribute + 16, activityIndex)
+                            }
                         }
                         launchers++
                     }
@@ -114,16 +144,41 @@ object HostedAndroidApk {
                     node.putInt(it + 8, -1); node.put(it + 15, 0x10); node.putInt(it + 16, 21); sdk++
                 }
             }
-            chunks.add(chunk); offset += size
+            chunks.add(chunk)
+            if (type == 0x103 && hostActivity != null) {
+                val node = ByteBuffer.wrap(chunk).order(LITTLE_ENDIAN)
+                if (strings[node.getInt((node.getShort(2).toInt() and 0xffff) + 4)] == "activity") {
+                    chunks.add(hostActivity!!)
+                    chunks.add(chunk.copyOf())
+                    hostActivity = null
+                    hosts++
+                }
+            }
+            offset += size
         }
-        check(launchers == 1 && sdk == 1 && packages == 1 && providers == 1) {
-            "Expected one launcher, minimum SDK, package and file provider"
+        check(launchers == 1 && hosts == 1 && queries == 1 && sdk == 1 && packages == 1 && providers == 1) {
+            "Expected one launcher, game Activity, plugin query, minimum SDK, package and file provider"
         }
         val headerSize = input.getShort(2).toInt() and 0xffff
         val result = ByteArrayOutputStream().apply { write(source, 0, headerSize); chunks.forEach(::write) }.toByteArray()
         ByteBuffer.wrap(result).order(LITTLE_ENDIAN).putInt(4, result.size)
         return result
     }
+
+    private fun elementStart(name: Int, attribute: IntArray? = null): ByteArray =
+        ByteBuffer.allocate(if (attribute == null) 36 else 56).order(LITTLE_ENDIAN).apply {
+            putShort(0x102); putShort(16); putInt(capacity()); putInt(0); putInt(-1)
+            putInt(-1); putInt(name); putShort(20); putShort(20)
+            putShort(if (attribute == null) 0 else 1); putShort(0); putShort(0); putShort(0)
+            if (attribute != null) {
+                putInt(attribute[0]); putInt(attribute[1]); putInt(attribute[2])
+                putShort(8); put(0); put(3); putInt(attribute[2])
+            }
+        }.array()
+
+    private fun elementEnd(name: Int): ByteArray = ByteBuffer.allocate(24).order(LITTLE_ENDIAN).apply {
+        putShort(0x103); putShort(16); putInt(24); putInt(0); putInt(-1); putInt(-1); putInt(name)
+    }.array()
 
     private class StringPool(private val bytes: ByteArray) {
         private val data = ByteBuffer.wrap(bytes).order(LITTLE_ENDIAN)
