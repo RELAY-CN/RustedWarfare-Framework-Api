@@ -66,9 +66,9 @@ fun installUi(client: GameClient, host: UiHost, ui: GameUi): GameUiController {
 
 ## 提供另一个 UI 后端
 
-实现 `GameUiFactory`，提供稳定 `id`，由 `create()` 返回新 `GameUi`。使用 ServiceLoader 发现 UI 的宿主，需要在资源文件 `META-INF/services/kim.der.relaycn.rwframework.ui.GameUiFactory` 中填写工厂完整类名，并确保工厂可被构造。
+实现 `GameUiFactory`，提供稳定 `id`，由 `create()` 返回新 `GameUi`。libGDX 的声明式插件宿主要求通过 `BaseGamePlugin` 注册工厂，并提供插件入口索引，在插件声明的 `uiIds` 中列出该工厂的 `id`，具体格式见[插件发现与装载](plugins.md#发现与装载)。宿主只构造选中的插件及其依赖。
 
-接入 `PluginManager` 的宿主由 `GamePlugin` 注册工厂，再通过管理器选择与创建 UI，确保使用租约生效。旧的 ServiceLoader 工厂如需纳入插件管理，也须由宿主显式注册。以下示例针对已接入插件管理器的宿主，不代表所有 libGDX 发布版本都已采用该机制：
+接入 `PluginManager` 的宿主通过管理器选择与创建 UI，确保使用租约生效。旧宿主采用的 `META-INF/services/kim.der.relaycn.rwframework.ui.GameUiFactory` 索引不能替代当前插件声明；维护旧版本时需核对其发现机制。以下示例要求管理器已完成所选插件的装载：
 
 ```kotlin
 import kim.der.relaycn.rwframework.plugin.PluginManager
@@ -79,4 +79,4 @@ fun selectUi(manager: PluginManager, defaultId: String): GameUi {
 }
 ```
 
-libGDX 项目提供的 `classic`（当前默认）、`libgdx`（标准 Scene2D）和 `rmlui` 界面不随本仓库的 `API` 制品提供；具体发现方式与可选 ID 以所使用的宿主版本为准。RmlUi 的原生库、绘制和输入适配位于该项目的 `RmlUi` 模块。参见[插件生命周期与设置扩展](plugins.md)。
+libGDX 项目提供的 `classic`（提交 `ac597bf` 的默认界面）、`libgdx`（标准 Scene2D）和 `rmlui` 界面不随本仓库的 `API` 制品提供；具体发现方式与可选 ID 以所使用的宿主版本为准。RmlUi 的原生库、绘制和输入适配位于该项目的 `RmlUi` 模块。参见[插件生命周期与设置扩展](plugins.md)。

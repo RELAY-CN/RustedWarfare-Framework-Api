@@ -32,7 +32,9 @@ libGDX Android 宿主使用同模块的 [`HostedAndroidApk`](../API-Mobile-Hook/
 
 libGDX 承担桌面的窗口、Android 的 Activity，以及绘制、输入和生命周期。宿主实现 `GameClient` 连接原版业务，实现 `UiHost` 提供渲染线程调度和文本输入，再用 `GameUiController` 管理展示层。
 
-当前 libGDX 桌面和 Android 宿主默认选择 `classic`；`DefaultGameUiFactory` 提供的标准 Scene2D 界面 id 为 `libgdx`，RmlUi 界面为 `rmlui`。宿主依据 `rw.ui` 选择界面，Android 优先读取同名 Intent 字符串参数。内置适配插件继续发现 `ServiceLoader<GameUiFactory>`，新增插件也可以通过 `GamePlugin` 注册界面与协议；详见[插件生命周期与设置扩展](plugins.md)。
+libGDX 提交 `ac597bf` 的桌面和 Android 宿主默认选择 `classic`；`DefaultGameUiFactory` 提供的标准 Scene2D 界面 id 为 `libgdx`，RmlUi 界面为 `rmlui`。宿主依据 `rw.ui` 选择界面，Android 优先读取同名 Intent 字符串参数。`GdxPlugins` 通过 `PluginDeclaration.discover` 读取入口索引和声明，再由 `loadDeclared` 校验并加载所选界面、协议及其依赖；未选插件不提前实例化。旧 `GameUiFactory` 服务索引需要迁移为插件入口及声明，格式见[插件发现与装载](plugins.md#发现与装载)。
+
+协议通过 `rw.protocol` 显式选择，省略或指定 `legacy` 时直接使用平台 `GameClient`，无需协议插件声明。发现阶段不执行插件代码来推断首选协议；声明中找不到唯一的所选界面或所选非 `legacy` 协议时，启动报错。
 
 宿主将平台 `GameClient` 或选定的 `GameProtocol` 包装为 `PluginGameClient`，再传给 `GameUiController`。UI 向该客户端提交命令；Controller 读取初始快照，并通过 `UiHost.post` 投递后续快照和事件。Controller 本身不读取系统属性，也不选择工厂或协议。
 
