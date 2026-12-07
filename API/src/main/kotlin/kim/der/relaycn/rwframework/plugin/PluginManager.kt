@@ -65,15 +65,7 @@ class PluginManager(private val services: PluginServices) : AutoCloseable {
     fun loadDeclared(declarations: Collection<PluginDeclaration>, selectedIds: Set<String>, loader: ClassLoader) {
         checkThread()
         val catalog = declarations.associateBy { it.descriptor.id }
-        require(catalog.size == declarations.size) { "Duplicate plugin declaration" }
-        val selected = linkedSetOf<String>()
-        fun include(id: String) {
-            if (id in loaded || !selected.add(id)) return
-            val declaration = catalog[id] ?: error("Missing plugin declaration: $id")
-            declaration.descriptor.requires.forEach(::include)
-        }
-        selectedIds.forEach(::include)
-        val order = ordered(selected.map { catalog.getValue(it).descriptor })
+        val order = ordered(PluginDeclaration.dependencyOrder(declarations, selectedIds, loaded.keys).map { it.descriptor })
         // initialize=false 保证类型检查不会触发静态代码；全部通过后才允许实例化。
         val constructors = order.associate { descriptor ->
             val type = Class.forName(catalog.getValue(descriptor.id).entryPoint, false, loader)

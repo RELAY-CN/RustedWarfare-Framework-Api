@@ -172,6 +172,28 @@ class PluginDeclarationTest {
     private fun declaration(id: String, type: Class<*>) = PluginDeclaration(PluginDescriptor(id, "1"), type.name)
 
     @Test
+    @DisplayName("预检和运行时共用闭包并拒绝冲突、缺失、循环与不兼容 API")
+    fun validatesSelectionBeforeLoading() {
+        val dependency = declaration("dependency", Unselected::class.java)
+        val selected = declaration("selected", Selected::class.java).copy(uiIds = setOf("sample"),
+            descriptor = PluginDescriptor("selected", "1", requires = setOf("dependency")))
+        assertEquals(listOf(dependency, selected), PluginDeclaration.select(listOf(selected, dependency), "sample", null))
+        val invalids = listOf(listOf(selected),
+            listOf(selected, dependency.copy(descriptor = dependency.descriptor.copy(requires = setOf("selected")))),
+            listOf(selected, dependency.copy(descriptor = dependency.descriptor.copy(apiVersion = 2))),
+            listOf(selected, dependency.copy(uiIds = setOf("sample"))))
+        invalids.forEach { declarations ->
+            assertThrows(RuntimeException::class.java) { PluginDeclaration.select(declarations, "sample", null) }
+            PluginManager(PluginServices(emptyMap())).use { manager ->
+                assertThrows(RuntimeException::class.java) {
+                    manager.loadDeclared(declarations, setOf("selected"), javaClass.classLoader)
+                }
+            }
+        }
+        assertTrue(Calls.events.isEmpty())
+    }
+
+    @Test
     @DisplayName("声明扫描关闭归档句柄且替换后读取新版本")
     fun releasesArchiveAndReadsReplacement() {
         val archive = directory.resolve("plugin.apk")

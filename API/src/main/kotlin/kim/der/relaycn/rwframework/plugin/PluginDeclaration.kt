@@ -23,6 +23,46 @@ data class PluginDeclaration(
         const val INDEX_RESOURCE = "META-INF/services/kim.der.relaycn.rwframework.plugin.GamePlugin"
         const val RESOURCE_PREFIX = "META-INF/rw-plugins/"
 
+        /** 校验整个候选目录的 API、身份和贡献唯一性；不会执行插件代码。 */
+        fun validate(declarations: Collection<PluginDeclaration>) {
+            require(declarations.all { it.descriptor.apiVersion == 1 }) { "Unsupported plugin API" }
+            listOf(declarations.map { it.descriptor.id }, declarations.map { it.entryPoint },
+                declarations.flatMap { it.uiIds }, declarations.flatMap { it.protocolIds }).forEach { ids ->
+                require(ids.distinct().size == ids.size) { "Duplicate plugin declaration or contribution" }
+            }
+        }
+
+        /** 根据界面及可选协议返回依赖优先的声明；null 协议表示宿主自行提供协议。 */
+        fun select(declarations: Collection<PluginDeclaration>, ui: String, protocol: String?): List<PluginDeclaration> {
+            validate(declarations)
+            val ids = linkedSetOf(checkNotNull(declarations.singleOrNull { ui in it.uiIds }) {
+                "Missing UI plugin: $ui"
+            }.descriptor.id)
+            if (protocol != null) ids.add(checkNotNull(declarations.singleOrNull { protocol in it.protocolIds }) {
+                "Missing protocol plugin: $protocol"
+            }.descriptor.id)
+            return dependencyOrder(declarations, ids)
+        }
+
+        /** 预检和运行时共用依赖闭包；已加载的依赖无需重复出现在本次候选目录。 */
+        fun dependencyOrder(declarations: Collection<PluginDeclaration>, selectedIds: Set<String>,
+            availableIds: Set<String> = emptySet()): List<PluginDeclaration> {
+            validate(declarations)
+            val catalog = declarations.associateBy { it.descriptor.id }
+            val selected = linkedMapOf<String, PluginDeclaration>()
+            val visiting = mutableSetOf<String>()
+            fun include(id: String) {
+                if (id in availableIds || id in selected) return
+                check(visiting.add(id)) { "Cyclic plugin dependency: $id" }
+                val declaration = checkNotNull(catalog[id]) { "Missing plugin declaration: $id" }
+                declaration.descriptor.requires.forEach(::include)
+                visiting.remove(id)
+                selected[id] = declaration
+            }
+            selectedIds.forEach(::include)
+            return selected.values.toList()
+        }
+
         /** 读取 UTF-8 声明，不加载入口类；输入流由调用者关闭。 */
         fun read(input: InputStream): PluginDeclaration {
             val values = Properties().apply { load(input.reader(Charsets.UTF_8)) }
