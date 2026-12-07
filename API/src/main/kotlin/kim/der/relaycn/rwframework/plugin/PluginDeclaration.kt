@@ -9,6 +9,7 @@ data class PluginDeclaration(
     val entryPoint: String,
     val uiIds: Set<String> = emptySet(),
     val protocolIds: Set<String> = emptySet(),
+    val supportedPlatforms: Set<String> = emptySet(),
 ) {
     init {
         require(entryPoint.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+"))) {
@@ -17,11 +18,39 @@ data class PluginDeclaration(
         require((uiIds + protocolIds).all { it.matches(Regex("[a-z][a-z0-9.-]{0,95}")) }) {
             "Invalid plugin contribution ID: ${descriptor.id}"
         }
+        require(supportedPlatforms.all { it.matches(Regex("(windows|linux|macos|android)-(x86|x86_64|arm|arm64)")) }) {
+            "Invalid supportedPlatforms: ${descriptor.id}"
+        }
     }
+
+    /** 空集合表示平台无关；受限插件只允许声明列出的系统与 CPU 架构。 */
+    fun supportsPlatform(platform: String = currentPlatform()): Boolean =
+        supportedPlatforms.isEmpty() || platform in supportedPlatforms
 
     companion object {
         const val INDEX_RESOURCE = "META-INF/services/kim.der.relaycn.rwframework.plugin.GamePlugin"
         const val RESOURCE_PREFIX = "META-INF/rw-plugins/"
+
+        /** 归一化 JVM 平台名称；未知架构保留原值，不能误当作已支持的架构。 */
+        fun currentPlatform(osName: String = System.getProperty("os.name"),
+            architecture: String = System.getProperty("os.arch"),
+            vmName: String = System.getProperty("java.vm.name")): String {
+            val os = when {
+                vmName.equals("Dalvik", true) -> "android"
+                osName.startsWith("Windows", true) -> "windows"
+                osName.equals("Linux", true) -> "linux"
+                osName.equals("Mac OS X", true) || osName.equals("Darwin", true) -> "macos"
+                else -> osName.lowercase(java.util.Locale.ROOT)
+            }
+            val arch = when (val value = architecture.lowercase(java.util.Locale.ROOT)) {
+                "amd64", "x86_64", "x64" -> "x86_64"
+                "x86", "i386", "i486", "i586", "i686" -> "x86"
+                "aarch64", "arm64", "armv8" -> "arm64"
+                "arm", "arm32", "armv7", "armv7l" -> "arm"
+                else -> value
+            }
+            return "$os-$arch"
+        }
 
         /** 校验整个候选目录的 API、身份和贡献唯一性；不会执行插件代码。 */
         fun validate(declarations: Collection<PluginDeclaration>) {
@@ -55,6 +84,9 @@ data class PluginDeclaration(
                 if (id in availableIds || id in selected) return
                 check(visiting.add(id)) { "Cyclic plugin dependency: $id" }
                 val declaration = checkNotNull(catalog[id]) { "Missing plugin declaration: $id" }
+                require(declaration.supportsPlatform()) {
+                    "Plugin $id does not support ${currentPlatform()}; supported: ${declaration.supportedPlatforms.joinToString()}"
+                }
                 declaration.descriptor.requires.forEach(::include)
                 visiting.remove(id)
                 selected[id] = declaration
@@ -66,7 +98,7 @@ data class PluginDeclaration(
         /** 读取 UTF-8 声明，不加载入口类；输入流由调用者关闭。 */
         fun read(input: InputStream): PluginDeclaration {
             val values = Properties().apply { load(input.reader(Charsets.UTF_8)) }
-            val supported = setOf("id", "version", "apiVersion", "requires", "entryPoint", "uiIds", "protocolIds")
+            val supported = setOf("id", "version", "apiVersion", "requires", "entryPoint", "uiIds", "protocolIds", "supportedPlatforms")
             require(values.stringPropertyNames().all { it in supported }) { "Unknown plugin declaration field" }
             fun required(name: String) = requireNotNull(values.getProperty(name)?.trim()?.takeIf { it.isNotEmpty() }) {
                 "Missing plugin declaration field: $name"
@@ -80,7 +112,7 @@ data class PluginDeclaration(
             }
             return PluginDeclaration(
                 PluginDescriptor(required("id"), required("version"), required("apiVersion").toInt(), ids("requires")),
-                required("entryPoint"), ids("uiIds"), ids("protocolIds"),
+                required("entryPoint"), ids("uiIds"), ids("protocolIds"), ids("supportedPlatforms"),
             )
         }
 

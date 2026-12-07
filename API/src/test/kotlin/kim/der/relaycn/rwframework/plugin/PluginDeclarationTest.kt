@@ -162,11 +162,45 @@ class PluginDeclarationTest {
     @DisplayName("未知字段和重复贡献明确拒绝")
     fun rejectsMalformedDeclarations() {
         val base = "id=selected\nversion=1\napiVersion=1\nentryPoint=${Selected::class.java.name}\n"
-        for (suffix in listOf("uiIds=one,one", "uiIds=one,", "unknown=true")) {
+        for (suffix in listOf("uiIds=one,one", "uiIds=one,", "unknown=true",
+            "supportedPlatforms=linux-aarch64", "supportedPlatforms=linux-arm64,linux-arm64")) {
             assertThrows(IllegalArgumentException::class.java) {
                 PluginDeclaration.read((base + suffix).byteInputStream())
             }
         }
+    }
+
+    @Test
+    @DisplayName("区分平台无关插件和原生平台约束并归一化 JVM 架构名称")
+    fun readsPlatformRestrictions() {
+        val base = "id=selected\nversion=1\napiVersion=1\nentryPoint=${Selected::class.java.name}\n"
+        val unrestricted = PluginDeclaration.read(base.byteInputStream())
+        assertTrue(unrestricted.supportsPlatform("linux-arm64"))
+        val restricted = PluginDeclaration.read((base + "supportedPlatforms=windows-x86,windows-x86_64").byteInputStream())
+        assertTrue(restricted.supportsPlatform(PluginDeclaration.currentPlatform("Windows 11", "amd64")))
+        assertTrue(restricted.supportsPlatform(PluginDeclaration.currentPlatform("Windows 10", "i386")))
+        assertFalse(restricted.supportsPlatform(PluginDeclaration.currentPlatform("Linux", "aarch64")))
+        assertFalse(restricted.supportsPlatform(PluginDeclaration.currentPlatform("Windows 11", "aarch64")))
+        assertEquals("linux-arm64", PluginDeclaration.currentPlatform("Linux", "aarch64"))
+        assertEquals("linux-riscv64", PluginDeclaration.currentPlatform("Linux", "riscv64"))
+        assertEquals("android-arm64", PluginDeclaration.currentPlatform("Linux", "aarch64", "Dalvik"))
+    }
+
+    @Test
+    @DisplayName("不兼容平台在预检与运行时构造插件之前拒绝")
+    fun rejectsUnsupportedPlatformBeforeInitialization() {
+        val unsupported = if (PluginDeclaration.currentPlatform() == "linux-arm64") "windows-x86" else "linux-arm64"
+        val selected = declaration("selected", Selected::class.java).copy(
+            uiIds = setOf("sample"), supportedPlatforms = setOf(unsupported))
+        assertThrows(IllegalArgumentException::class.java) {
+            PluginDeclaration.select(listOf(selected), "sample", null)
+        }
+        PluginManager(PluginServices(emptyMap())).use { manager ->
+            assertThrows(IllegalArgumentException::class.java) {
+                manager.loadDeclared(listOf(selected), setOf("selected"), javaClass.classLoader)
+            }
+        }
+        assertTrue(Calls.events.isEmpty())
     }
 
     private fun declaration(id: String, type: Class<*>) = PluginDeclaration(PluginDescriptor(id, "1"), type.name)
