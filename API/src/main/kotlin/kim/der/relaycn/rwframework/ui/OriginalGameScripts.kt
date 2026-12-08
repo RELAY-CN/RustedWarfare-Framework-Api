@@ -1,6 +1,15 @@
 package kim.der.relaycn.rwframework.ui
 
-/** 两个原文档渲染器共用的业务解释器；平台操作由宿主执行，未知调用直接失败。 */
+/**
+ * 原文档渲染器共用的业务解释器，仅处理受信任文档产生的有限表达式。
+ *
+ * 在 UI 线程串行使用；平台操作和未内建的调用交给宿主，宿主须对未知调用明确报错。
+ *
+ * @param client 业务命令、状态及可选内容服务入口
+ * @param dom 当前文档的 DOM 访问边界
+ * @param platform 平台函数分发器，接收函数名与求值后的参数并返回结果
+ * @param rejected 业务命令或内容动作异步拒绝时的提示回调，线程由业务实现决定
+ */
 class OriginalGameScripts(
     private val client: GameClient,
     private val dom: OriginalUiScriptHost,
@@ -10,10 +19,45 @@ class OriginalGameScripts(
     private var mode = "maps/skirmish"
     private var settings = emptyList<GameSetting>()
 
+    /**
+     * 顺序执行以顶层分号分隔的表达式，跳过空白片段。
+     *
+     * 之前表达式已产生的副作用不会因后续失败而回滚；业务提交完成仍由异步回调报告。
+     *
+     * @param script 受信任原文档的事件脚本
+     * @throws IllegalArgumentException 引号或括号不闭合，或表达式格式无效
+     * @throws IllegalStateException 所需内容、DOM 或业务状态不可用
+     */
     override fun execute(script: String) { split(script, ';').filter { it.isNotBlank() }.forEach { evaluate(it) } }
+    /**
+     * 校验已加载文档使用小写 .rml 扩展名，此实现不在此处绑定 DOM。
+     *
+     * @param path 宿主报告的文档资源路径
+     * @throws IllegalArgumentException 路径不以 .rml 结尾
+     */
     override fun documentLoaded(path: String) { require(path.endsWith(".rml")) }
+    /**
+     * 校验帧时间，此实现没有需要逐帧推进的脚本状态。
+     *
+     * @param deltaSeconds 距离上一帧的秒数
+     * @throws IllegalArgumentException 时间不是有限数或小于零
+     */
     override fun update(deltaSeconds: Float) { require(deltaSeconds.isFinite() && deltaSeconds >= 0) }
 
+    /**
+     * 求值字面量或函数调用，函数参数先递归求值。
+     *
+     * 只支持 null、布尔值、可转为 Double 的数字、引号字符串及函数调用；
+     * 不提供通用算术、变量访问或任意代码执行环境。宿主函数自身仍可能产生副作用。
+     *
+     * @param source 受信任原文档中的单个表达式
+     * @return 字面量或函数结果；无返回值的业务动作通常返回 null
+     * @throws IllegalArgumentException 表达式、函数名、参数数量或内容标识无效
+     * @throws IllegalStateException 所需业务能力、DOM 或当前状态不可用
+     * @throws ClassCastException 函数参数类型不符合当前分支要求
+     * @throws IndexOutOfBoundsException 按索引读取的必需参数缺失
+     * @throws NoSuchElementException 需要单个或首个参数的函数收到空列表
+     */
     fun evaluate(source: String): Any? {
         val text = source.trim()
         if (text == "null") return null
@@ -154,9 +198,23 @@ class OriginalGameScripts(
         }
     }
 
+    /**
+     * 原文档表达式的分词辅助入口。
+     */
     companion object {
         private fun escape(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
 
+        /**
+         * 按顶层分隔符切分，保留引号或括号内的分隔符。
+         *
+         * 返回片段保留原空白、引号和转义，末尾分隔符产生空片段；空输入返回单个空字符串。
+         * 括号和引号本身有更高解析优先级，常用分隔符为逗号或分号。
+         *
+         * @param source 待切分的表达式或表达式列表
+         * @param separator 只在引号之外且括号深度为零时生效的分隔符
+         * @return 按原顺序排列的原文片段
+         * @throws IllegalArgumentException 括号不平衡、引号未闭合或引号内转义未结束
+         */
         fun split(source: String, separator: Char): List<String> {
             val result = mutableListOf<String>()
             var quote: Char? = null

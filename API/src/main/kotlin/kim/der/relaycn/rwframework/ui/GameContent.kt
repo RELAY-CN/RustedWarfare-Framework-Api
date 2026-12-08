@@ -7,7 +7,11 @@ package kim.der.relaycn.rwframework.ui
  * 返回的列表必须脱离引擎可变集合。请求在引擎线程执行，完成回调恰好调用一次，UI 负责切回宿主线程。
  */
 interface GameContent {
-    /** @return 当前目录与能力；读取不触发网络请求或磁盘扫描。 */
+    /**
+     * 读取已发布的内容状态，不触发网络请求或磁盘扫描。
+     *
+     * @return 当前目录与能力，集合须与引擎可变集合分离
+     */
     fun content(): GameContentSnapshot
 
     /**

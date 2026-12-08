@@ -11,7 +11,11 @@ class GameNavigation(initial: GamePage = GamePage.MAIN_MENU) {
     private val history = mutableListOf<GamePage>()
     private var phase: GamePhase? = null
 
-    /** @param destination 要显示的页面 */
+    /**
+     * 打开不同页面时压入当前页；重复打开当前页不增加历史记录。
+     *
+     * @param destination 要显示的页面，本方法不检查其业务能力或自动提交命令
+     */
     fun open(destination: GamePage) {
         if (destination != page) {
             history.add(page)
@@ -19,7 +23,11 @@ class GameNavigation(initial: GamePage = GamePage.MAIN_MENU) {
         }
     }
 
-    /** @return 是否返回了历史页或父页面；根页面返回 false */
+    /**
+     * 优先返回最近的历史页，没有历史记录时返回页面父级。
+     *
+     * @return 实际返回历史页或父页面时为 true；无可返回目标时保持当前页并返回 false
+     */
     fun back(): Boolean {
         val target = if (history.isNotEmpty()) history.removeAt(history.lastIndex) else page.parent
         if (target == null) { return false }

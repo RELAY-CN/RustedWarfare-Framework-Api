@@ -24,8 +24,26 @@ class PluginManager(private val services: PluginServices) : AutoCloseable {
     private var closed = false
     private var loading = false
 
+    /**
+     * 读取已加载插件的描述符快照。
+     *
+     * @return 按加载顺序排列的描述符列表
+     * @throws IllegalStateException 管理器已关闭或调用线程不是构造线程
+     */
     fun plugins(): List<PluginDescriptor> { checkThread(); return loaded.values.map { it.descriptor } }
+    /**
+     * 读取当前已加载插件注册的 UI ID。
+     *
+     * @return 与管理器注册表分离的 ID 集合
+     * @throws IllegalStateException 管理器已关闭或调用线程不是构造线程
+     */
     fun uiIds(): Set<String> { checkThread(); return loaded.values.flatMap { it.uis.keys }.toSet() }
+    /**
+     * 读取当前已加载插件注册的协议 ID。
+     *
+     * @return 与管理器注册表分离的 ID 集合
+     * @throws IllegalStateException 管理器已关闭或调用线程不是构造线程
+     */
     fun protocolIds(): Set<String> { checkThread(); return loaded.values.flatMap { it.protocols.keys }.toSet() }
     /**
      * 查询唯一声明为 preferred 的协议。

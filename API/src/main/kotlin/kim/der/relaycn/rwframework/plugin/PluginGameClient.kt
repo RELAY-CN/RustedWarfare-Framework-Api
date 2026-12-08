@@ -25,14 +25,31 @@ class PluginGameClient internal constructor(
         }
     })
 
+    /**
+     * 合并原生与插件设置，每次读取都会重新调用各设置提供方。
+     *
+     * @return 保留原生业务状态并追加插件设置的快照
+     * @throws IllegalStateException 原生与插件设置中存在重复 ID
+     */
     override fun snapshot(): GameSnapshot {
         val base = delegate.snapshot()
         val settings = base.settings + providers.flatMap { it.snapshot() }
         check(settings.map { it.id }.toSet().size == settings.size) { "Plugin and game setting IDs collide" }
         return base.copy(settings = settings)
     }
+    /**
+     * 读取委托客户端的内容能力。
+     *
+     * @return 委托提供的内容快照；未实现 [GameContent] 时返回空快照
+     */
     override fun content(): GameContentSnapshot = (delegate as? GameContent)?.content() ?: GameContentSnapshot()
 
+    /**
+     * 将内容请求投递到宿主，执行时重新检查关闭状态与可用能力。
+     *
+     * @param request 待执行的内容操作
+     * @param completion 关闭或能力不支持时接收 Rejected；其余情况交由委托客户端完成
+     */
     override fun request(request: GameContentRequest, completion: (GameContentResult) -> Unit) = host.post(Runnable {
         if (closed) {
             completion(GameContentResult.Rejected("客户端已关闭"))
@@ -46,11 +63,29 @@ class PluginGameClient internal constructor(
         service.request(request, completion)
     })
 
+    /**
+     * 订阅装饰后的快照与事件，不在注册时同步推送初始快照。
+     *
+     * 已入队事件只发给当时已订阅且执行时仍在列表中的监听器。
+     *
+     * @param listener 接收宿主线程回调的监听器
+     * @return 关闭后移除该监听器的订阅句柄
+     * @throws IllegalStateException 装饰客户端已关闭
+     */
     override fun subscribe(listener: GameListener): Subscription {
         check(!closed)
         listeners.add(listener)
         return Subscription { listeners.remove(listener) }
     }
+    /**
+     * 投递命令；设置保存于一次宿主调用内完成原生与插件事务。
+     *
+     * 设置阶段的 Exception 转为 Rejected，Error 继续传播；仅清理失败仍返回 Success，
+     * 并尝试发布诊断事件。发布快照或通知失败时仍调用 completion，然后向宿主传播异常。
+     *
+     * @param command 设置命令在此协调，其他命令转发给委托客户端
+     * @param completion 执行时已关闭则接收 Rejected；设置操作结束时接收保存结果
+     */
     override fun submit(command: GameCommand, completion: (CommandResult) -> Unit) = host.post(Runnable {
         if (closed) { completion(CommandResult.Rejected("客户端已关闭")); return@Runnable }
         if (command !is GameCommand.ApplySettings) { delegate.submit(command, completion); return@Runnable }
@@ -92,6 +127,13 @@ class PluginGameClient internal constructor(
         val state = snapshot()
         recipients.filter { it in listeners }.forEach { it.onSnapshot(state) }
     }
+    /**
+     * 停止订阅并释放设置插件的使用租约，委托客户端仍由宿主管理。
+     *
+     * 首次关闭必须在构造线程执行；重复关闭无操作。订阅清理失败时仍清空监听器并释放租约。
+     *
+     * @throws IllegalStateException 尚未关闭且调用线程不是构造线程
+     */
     override fun close() {
         if (closed) return
         check(Thread.currentThread() === thread) { "Plugin operation must run on the host thread" }
