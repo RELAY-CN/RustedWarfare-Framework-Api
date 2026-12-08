@@ -8,7 +8,10 @@ import kim.der.relaycn.rwframework.ui.GameClient
 import kim.der.relaycn.rwframework.ui.UiHost
 import java.lang.reflect.Modifier
 
-/** 注册、依赖与使用租约共用同一事实源，禁止卸载仍在使用的插件。 */
+/** 注册、依赖与使用租约共用同一事实源，禁止卸载仍在使用的插件。
+ *
+ * 操作固定在构造线程执行；UI、协议和设置客户端的租约须先释放，才能卸载插件或关闭管理器。
+ */
 class PluginManager(private val services: PluginServices) : AutoCloseable {
     private class Scope(val plugin: GamePlugin, val descriptor: PluginDescriptor) {
         val uis = linkedMapOf<String, GameUiFactory>()
@@ -24,12 +27,26 @@ class PluginManager(private val services: PluginServices) : AutoCloseable {
     fun plugins(): List<PluginDescriptor> { checkThread(); return loaded.values.map { it.descriptor } }
     fun uiIds(): Set<String> { checkThread(); return loaded.values.flatMap { it.uis.keys }.toSet() }
     fun protocolIds(): Set<String> { checkThread(); return loaded.values.flatMap { it.protocols.keys }.toSet() }
+    /**
+     * 查询唯一声明为 preferred 的协议。
+     *
+     * @return 优先协议 ID；无候选时为 null
+     * @throws IllegalStateException 多个候选、管理器已关闭或调用线程不符
+     */
     fun preferredProtocol(): String? {
         checkThread()
         val candidates = loaded.values.flatMap { it.protocols.values }.filter { it.preferred }
         check(candidates.size <= 1) { "Select a protocol explicitly: ${candidates.map { it.id }}" }
         return candidates.singleOrNull()?.id
     }
+    /**
+     * 给客户端附加已加载插件的设置贡献，并取得这些插件的使用租约。
+     *
+     * @param client 被包装的业务客户端
+     * @param host 用于设置交互的宿主
+     * @return 需在构造线程关闭的包装客户端，关闭时释放贡献租约
+     * @throws IllegalStateException 管理器关闭、正在加载或调用线程不符
+     */
     fun decorateClient(client: GameClient, host: UiHost): PluginGameClient {
         checkReady()
         val scopes = loaded.values.filter { it.settings.isNotEmpty() }
@@ -45,6 +62,13 @@ class PluginManager(private val services: PluginServices) : AutoCloseable {
         }
     }
 
+    /**
+     * 按依赖顺序加载已有插件实例，失败时逆序关闭本批已加载实例。
+     *
+     * @param plugins 本批实例，描述符 ID 必须互不重复
+     * @throws IllegalArgumentException ID 重复、API 版本不支持或贡献无效
+     * @throws IllegalStateException 依赖缺失、依赖循环或调用状态不允许加载
+     */
     fun loadAll(plugins: Collection<GamePlugin>) {
         checkThread()
         val indexed = plugins.associateBy { it.descriptor.id }
@@ -156,6 +180,13 @@ class PluginManager(private val services: PluginServices) : AutoCloseable {
         } finally { loading = false }
     }
 
+    /**
+     * 创建 UI 并持有所属插件租约，防止使用期间插件被卸载。
+     *
+     * @param id 已登记的 UI ID
+     * @return 关闭时释放租约的界面，调用方须在构造线程关闭
+     * @throws IllegalStateException ID 不存在、正在加载、管理器关闭或调用线程不符
+     */
     fun createUi(id: String): GameUi {
         checkReady()
         val scope = loaded.values.singleOrNull { id in it.uis } ?: error("Unknown UI: $id")
@@ -173,6 +204,13 @@ class PluginManager(private val services: PluginServices) : AutoCloseable {
         }
     }
 
+    /**
+     * 创建协议并持有所属插件租约，工厂失败时归还租约。
+     *
+     * @param id 已登记的协议 ID
+     * @return 关闭时释放租约的协议，调用方须在构造线程关闭
+     * @throws IllegalStateException ID 不存在、正在加载、管理器关闭或调用线程不符
+     */
     fun createProtocol(id: String): GameProtocol {
         checkReady()
         val scope = loaded.values.singleOrNull { id in it.protocols } ?: error("Unknown protocol: $id")
@@ -189,6 +227,12 @@ class PluginManager(private val services: PluginServices) : AutoCloseable {
         }
     }
 
+    /**
+     * 移除并关闭单个插件；关闭回调失败也不会恢复已移除的注册。
+     *
+     * @param id 已加载插件的 ID
+     * @throws IllegalStateException 插件仍被使用或依赖、ID 不存在，或调用状态不合法
+     */
     fun unload(id: String) {
         checkThread(); check(!loading)
         val scope = loaded[id] ?: error("Unknown plugin: $id")
@@ -198,6 +242,13 @@ class PluginManager(private val services: PluginServices) : AutoCloseable {
         scope.plugin.close()
     }
 
+    /**
+     * 逆序关闭全部插件并清空注册；后续重复关闭为空操作。
+     *
+     * 关闭回调失败仍继续清理其余插件，首个异常向上传递，其余以 suppressed 附加。
+     *
+     * @throws IllegalStateException 仍有活跃租约、正在加载或调用线程不符
+     */
     override fun close() {
         if (closed) return
         checkThread(); check(!loading)
