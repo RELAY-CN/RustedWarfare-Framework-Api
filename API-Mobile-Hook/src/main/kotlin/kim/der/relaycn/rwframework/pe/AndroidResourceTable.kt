@@ -9,6 +9,18 @@ import java.util.zip.ZipFile
 
 /** 保留附加资源包的全部字节和原全局字符串索引，重定位 AAPT2 新增的应用资源。 */
 object AndroidResourceTable {
+    /**
+     * 从两个 APK 读取资源表，保留原附加包并写出合并后的 resources.arsc。
+     *
+     * 写出时直接覆盖目标文件；本入口不执行 APK 组装或签名。
+     *
+     * @param args 原 APK、aapt2 链接 APK、输出 resources.arsc 三个路径
+     * @throws IllegalArgumentException 参数数量、资源表布局或编码的显式校验失败
+     * @throws IndexOutOfBoundsException 损坏或截断的资源表导致字段读取越界
+     * @throws IllegalStateException 任一 APK 缺少 resources.arsc
+     * @throws NoSuchElementException 任一表缺少必需字符串池
+     * @throws java.io.IOException 打开 APK 或写出资源表失败
+     */
     @JvmStatic fun main(args: Array<String>) {
         require(args.size == 3) { "Expected original APK, linked APK and output resources.arsc" }
         fun read(path: String) = ZipFile(path).use { zip ->
@@ -21,6 +33,18 @@ object AndroidResourceTable {
         println("Retained original auxiliary resource packages: ${result.size} bytes")
     }
 
+    /**
+     * 保留原附加资源包及字符串索引，并重定位链接后应用包的全局字符串引用。
+     *
+     * 原表没有附加包时返回 linked 的副本；需要合并时拒绝 sparse、offset16、compact 条目和带样式字符串池。
+     *
+     * @param original 原 APK 的资源表
+     * @param linked aapt2 输出的资源表，必须恰含一个 ID 为 0x7f 的应用包
+     * @return 独立的合并资源表字节，不修改输入数组
+     * @throws IllegalArgumentException 块、条目、字符串引用或编码的显式校验失败，或所需块重复
+     * @throws IndexOutOfBoundsException 损坏或截断的资源表导致字段读取越界
+     * @throws NoSuchElementException 缺少必需字符串池
+     */
     internal fun preserve(original: ByteArray, linked: ByteArray): ByteArray {
         val old = chunks(original, 2)
         val added = chunks(linked, 2)

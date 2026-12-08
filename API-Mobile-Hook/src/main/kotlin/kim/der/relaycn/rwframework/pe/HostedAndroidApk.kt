@@ -18,6 +18,17 @@ object HostedAndroidApk {
     private const val PLUGIN_ACTION = "kim.der.relaycn.rwframework.CONFIGURE_PLUGIN"
     private const val ORIGINAL_PACKAGE = "com.corrodinggames.rts"
 
+    /**
+     * 生成独立宿主所需的 Manifest 与 DEX 两个文件，完整 APK 打包与签名由调用方负责。
+     *
+     * 先校验原 APK 摘要，再依次写出 AndroidManifest.xml 和 classes.dex；两文件不作为一个原子批次发布。
+     * DEX 仅改分享 authority，此入口不应用 GLES20 调用重定向。
+     *
+     * @param args 原 APK 路径、输出目录、合法的点分 application ID
+     * @throws IllegalArgumentException 参数数量、application ID 或二进制资源格式无效
+     * @throws IllegalStateException 摘要不匹配或预期 Manifest/分享字段未唯一命中
+     * @throws java.io.IOException 读取 APK 或写出文件失败
+     */
     @JvmStatic fun main(args: Array<String>) {
         require(args.size == 3) { "Expected original APK, output directory and application ID" }
         val applicationId = args[2]
@@ -41,6 +52,17 @@ object HostedAndroidApk {
         println("Android 1.15: $applicationId, official libGDX Activity, minSdk 21, original resource IDs and engine DEX retained")
     }
 
+    /**
+     * 为原二进制 Manifest 追加宿主组件、插件查询及新包名，保留旧字符串索引。
+     *
+     * 最低 SDK 改为 21；原相对组件名展开为旧包的完整类名，避免安装包名改变后无法加载原 DEX。
+     *
+     * @param source 已由调用方验证版本的原二进制 Manifest
+     * @param applicationId 调用方已校验的新安装包标识
+     * @return 新 Manifest 字节，不修改 source
+     * @throws IllegalArgumentException XML 头、块或属性布局无效，或追加字符串超出支持长度
+     * @throws IllegalStateException 字符串池或关键节点与预期原版布局不符
+     */
     internal fun patchManifest(source: ByteArray, applicationId: String): ByteArray {
         val input = ByteBuffer.wrap(source).order(LITTLE_ENDIAN)
         require(input.getShort(0).toInt() == 3 && input.getInt(4) == source.size) { "Invalid binary Android Manifest" }

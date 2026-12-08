@@ -5,8 +5,17 @@ import kim.der.relaycn.asm.api.annotation.At
 import kim.der.relaycn.asm.api.annotation.InjectionPoint
 import kim.der.relaycn.asm.api.annotation.WrapWithCondition
 
+/**
+ * 根据后端能力决定由原版 Display.sync 还是后端负责限帧。
+ */
 @AsmMixin(DesktopTargets.SlickGameContainer)
 object FramePacingMixin {
+    /**
+     * 在原限帧调用处选择执行路径，不支持扩展能力时保留原调用。
+     *
+     * @param fps 原版目标帧率
+     * @return true 表示继续调用 Display.sync；false 表示限帧已交给后端
+     */
     @JvmStatic
     @WrapWithCondition(
         method = "updateAndRender(I)V",

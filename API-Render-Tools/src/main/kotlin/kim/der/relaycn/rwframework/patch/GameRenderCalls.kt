@@ -18,5 +18,13 @@ object GameRenderCalls {
         StaticCallRedirects(requireNotNull(source.read(name)) { "Missing rule classfile: $name" }, source)
     }
 
+    /**
+     * 按 GameGL 签名重定向静态绘图调用，规则读取不会初始化运行时后端。
+     *
+     * @param bytes classfile、独立 DEX 或包含 class 条目的 ZIP/JAR 字节
+     * @return 转换结果；没有匹配调用时返回原数组
+     * @throws IllegalArgumentException 输入格式不支持，或需要改写带签名的 JAR
+     * @see kim.der.relaycn.asm.transformer.StaticCallRedirects.transform
+     */
     fun transform(bytes: ByteArray): ByteArray = rules.transform(bytes)
 }

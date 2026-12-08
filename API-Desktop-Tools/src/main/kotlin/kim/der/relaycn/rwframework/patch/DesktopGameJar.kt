@@ -10,9 +10,32 @@ import java.util.jar.JarEntry
 import java.util.jar.JarFile
 import java.util.jar.JarOutputStream
 
+/**
+ * 校验原版桌面输入、应用变换并组合宿主运行时 JAR 的构建入口。
+ */
 object DesktopGameJar {
     private const val ORIGINAL_SHA256 = "8a550a37e2d8a5430866090d4e7d5892f9010b47f52a5a09350fc66c620deec9"
-    /** 调用方提供补丁顺序和平台资源，框架负责原版校验、渲染绑定和组包。 */
+    /**
+     * 校验固定版本 game-lib.jar 后组合原版库、后端依赖及类目录，输出补丁记录。
+     *
+     * 输出必须位于原版目录之外。先写临时 JAR 再替换目标，随后写同目录 patches.txt；
+     * 因此报告写入失败时目标 JAR 可能已经更新。所有自行打开的流和临时类加载器均会关闭。
+     * 平台条目先于原版条目加入；依赖按顺序覆盖已有同名项，服务索引合并去重，类目录最后覆盖。
+     *
+     * @param originalDir 含固定摘要 game-lib.jar 及 libs 目录的原版目录
+     * @param destination 目标 JAR 路径，已存在的目标会被替换
+     * @param dependencies 按合并顺序排列的运行时依赖 JAR
+     * @param classDirectories 最后覆盖的类和资源目录，不存在或非目录的项跳过
+     * @param replacedLibraries 按文件名排除的原版 JAR 集合
+     * @param metadata 追加到补丁报告的文本行
+     * @param mainClass Manifest 主类；null 表示不生成入口 Manifest
+     * @param applyCompatibilityPatches 是否应用旧宿主 Hook 与绘图调用兼容补丁
+     * @param platformEntries 原版读取前向条目表填入平台资源的回调
+     * @param transform 对每个保留原版 class 执行的附加变换，接收内部类名、兼容补丁后的字节及临时层级加载器
+     * @throws IllegalArgumentException 输出位于原版目录或缺少 ASM 版本资源
+     * @throws IllegalStateException 原版摘要不匹配、预期变换未命中，或原版 class 变换修改了游戏/网络受保护包
+     * @throws java.io.IOException 读取、组包、替换目标或写补丁报告失败
+     */
     fun build(
         originalDir: Path,
         destination: Path,

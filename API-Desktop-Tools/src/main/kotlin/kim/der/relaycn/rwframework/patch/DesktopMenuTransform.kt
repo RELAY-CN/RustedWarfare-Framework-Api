@@ -29,5 +29,14 @@ private object MenuTransformer : AsmTransformer() {
     }
 }
 
+/**
+ * 使用独立的菜单 Mixin 集合变换单个 class，不向全局注册表登记这些补丁。
+ *
+ * @param type 斜杠分隔的 JVM 内部类名
+ * @param bytes 对应的 classfile 字节
+ * @param hierarchy 解析类层级的调用方加载器，本函数不关闭它
+ * @return 命中目标时的转换字节；非目标类返回原数组
+ * @throws IllegalStateException 目标菜单 Mixin 未成功应用
+ */
 fun patchDesktopMenu(type: String, bytes: ByteArray, hierarchy: ClassLoader): ByteArray =
     MenuTransformer.transform(type, bytes, ClassFileSource.fromLoader(hierarchy))

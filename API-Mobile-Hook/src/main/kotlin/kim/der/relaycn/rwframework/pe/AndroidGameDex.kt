@@ -15,6 +15,16 @@ import java.util.zip.ZipFile
 object AndroidGameDex {
     private const val ORIGINAL = "3f2da87c881ea0dd62d536066e62003fa14d434d265f47c6ba6d80ff5bb83d9e"
 
+    /**
+     * 校验固定摘要 APK 并输出重定向 GLES20 调用后的独立 DEX。
+     *
+     * 校验转换前后类集合相同；先写临时文件再替换输出，不负责修改 Manifest、组包或签名。
+     *
+     * @param args 输入 APK 与输出 DEX 两个路径，输出不得指向原 APK
+     * @throws IllegalArgumentException 参数数量不为二、路径无效或输出与输入为同一文件
+     * @throws IllegalStateException APK 摘要不匹配、缺少 classes.dex、调用未命中或类集合变化
+     * @throws java.io.IOException 读取 APK 或写出 DEX 失败
+     */
     @JvmStatic
     fun main(args: Array<String>) {
         require(args.size == 2) { "Expected input APK and output DEX" }

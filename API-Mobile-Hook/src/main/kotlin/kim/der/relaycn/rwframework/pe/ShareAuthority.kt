@@ -14,6 +14,14 @@ import com.android.tools.smali.dexlib2.writer.pool.DexPool
 
 /** 分享调用和 Manifest 的 provider 必须使用同一个安装包标识。 */
 internal object ShareAuthority {
+    /**
+     * 将原分享方法中唯一的 FileProvider authority 替换为新安装包标识。
+     *
+     * @param bytes 已验证原版来源的 DEX 字节
+     * @param applicationId 调用方已校验且与 Manifest 一致的安装包标识
+     * @return 重新编码的 DEX，原输入数组不变
+     * @throws IllegalStateException 目标方法缺少实现或 authority 未恰好命中一次
+     */
     fun patch(bytes: ByteArray, applicationId: String): ByteArray {
         val dex = DexBackedDexFile(null, bytes)
         val pool = DexPool(dex.opcodes)
