@@ -15,7 +15,7 @@
 | [API-Mobile-Hook](API-Mobile-Hook/README.md) | 校验指定 Android APK，改写 DEX 中的 GLES20 静态调用 |
 | [API-Desktop-Tools](API-Desktop-Tools/README.md) | 校验原版桌面 JAR、应用补丁并组包 |
 | [API-Render-Tools](API-Render-Tools/README.md) | 桌面 GL / Android GLES20 共用的静态调用重定向规则 |
-| [Java-Doc](Java-Doc/README.md) | 聚合五个模块的类型与接口文档 |
+| [Java-Doc](docs/java-doc.md) | 聚合五个模块的类型与接口文档 |
 
 模块名与 Gradle 路径区分大小写。`Java-Doc` 聚合上述五个模块的 API 文档。
 

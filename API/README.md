@@ -29,4 +29,4 @@ gradle :API:test :API:jar :API:publishToMavenLocal
 
 JAR 位于 `API/build/libs/`，默认本地坐标为 `com.github.RELAY-CN.RustedWarfare-Framework-Api:API:local`。版本可由 `frameworkVersion` 指定。模块继承根构建配置，目标字节码为 Java 8。
 
-宿主须串行执行游戏命令，并在渲染线程调用 Controller。使用 `GameGL` 时，发行包应登记恰好一个 `RenderBackend` 服务实现。接口和类型文档可通过 [Java-Doc](../Java-Doc/README.md) 生成。
+宿主须串行执行游戏命令，并在渲染线程调用 Controller。使用 `GameGL` 时，发行包应登记恰好一个 `RenderBackend` 服务实现。接口和类型文档可通过 [Java-Doc](../docs/java-doc.md) 生成。
