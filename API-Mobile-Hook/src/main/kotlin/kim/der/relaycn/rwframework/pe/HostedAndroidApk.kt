@@ -22,7 +22,7 @@ object HostedAndroidApk {
      * 生成独立宿主所需的 Manifest 与 DEX 两个文件，完整 APK 打包与签名由调用方负责。
      *
      * 先校验原 APK 摘要，再依次写出 AndroidManifest.xml 和 classes.dex；两文件不作为一个原子批次发布。
-     * DEX 仅改分享 authority，此入口不应用 GLES20 调用重定向。
+     * DEX 更新分享 authority、禁用原版错误上传，此入口不应用 GLES20 调用重定向。
      *
      * @param args 原 APK 路径、输出目录、合法的点分 application ID
      * @throws IllegalArgumentException 参数数量、application ID 或二进制资源格式无效
@@ -46,7 +46,7 @@ object HostedAndroidApk {
             val manifest = zip.getInputStream(zip.getEntry("AndroidManifest.xml")).use { it.readBytes() }
             Files.write(output.resolve("AndroidManifest.xml"), patchManifest(manifest, applicationId))
             zip.getInputStream(zip.getEntry("classes.dex")).use { input ->
-                Files.write(output.resolve("classes.dex"), ShareAuthority.patch(input.readBytes(), applicationId))
+                Files.write(output.resolve("classes.dex"), HostedEngineDex.patch(input.readBytes(), applicationId))
             }
         }
         println("Android 1.15: $applicationId, official libGDX Activity, minSdk 21, original resource IDs and engine DEX retained")
