@@ -17,7 +17,10 @@ class OriginalGameScripts(
     private val rejected: (String) -> Unit,
 ) : OriginalUiScripts {
     private var mode = "maps/skirmish"
+    private val previousModes = ArrayDeque<String>()
+    private val mods = OriginalModList(dom, ::content, ::request)
     private var settings = emptyList<GameSetting>()
+    private var serverRefresh: java.util.concurrent.atomic.AtomicBoolean? = null
 
     /**
      * 顺序执行以顶层分号分隔的表达式，跳过空白片段。
@@ -35,20 +38,31 @@ class OriginalGameScripts(
      * @param path 宿主报告的文档资源路径
      * @throws IllegalArgumentException 路径不以 .rml 结尾
      */
-    override fun documentLoaded(path: String) { require(path.endsWith(".rml")) }
+    override fun documentLoaded(path: String) {
+        require(path.endsWith(".rml"))
+        mods.reset()
+        settings = emptyList()
+        serverRefresh = null
+    }
     /**
-     * 校验帧时间，此实现没有需要逐帧推进的脚本状态。
+     * 在 UI 线程应用异步提交后的最新内容。
      *
      * @param deltaSeconds 距离上一帧的秒数
      * @throws IllegalArgumentException 时间不是有限数或小于零
      */
-    override fun update(deltaSeconds: Float) { require(deltaSeconds.isFinite() && deltaSeconds >= 0) }
+    override fun update(deltaSeconds: Float) {
+        require(deltaSeconds.isFinite() && deltaSeconds >= 0)
+        mods.update()
+        if (serverRefresh?.get() == true) {
+            serverRefresh = null
+            showServers()
+        }
+    }
 
     /**
      * 求值字面量或函数调用，函数参数先递归求值。
      *
-     * 只支持 null、布尔值、可转为 Double 的数字、引号字符串及函数调用；
-     * 不提供通用算术、变量访问或任意代码执行环境。宿主函数自身仍可能产生副作用。
+     * 除字面量与函数调用外只公开当前文档的 mode，不开放任意变量访问。
      *
      * @param source 受信任原文档中的单个表达式
      * @return 字面量或函数结果；无返回值的业务动作通常返回 null
@@ -60,6 +74,7 @@ class OriginalGameScripts(
      */
     fun evaluate(source: String): Any? {
         val text = source.trim()
+        if (text == "mode") return mode
         if (text == "null") return null
         if (text == "true" || text == "false") return text.toBoolean()
         text.toDoubleOrNull()?.let { return it }
@@ -81,11 +96,58 @@ class OriginalGameScripts(
         "ifCondition" -> if (args[0] == true) args[1] else args[2]
         "canResume" -> client.snapshot().canResume
         "usingMods" -> (client as? GameContent)?.content()?.capabilities?.contains(GameContentCapability.MODS) == true
-        "hasReloadSupport" -> false
-        "open", "openAfterHelpPopup", "openIfNotDemo" -> {
-            (args.getOrNull(1) as? String)?.let { mode = it }
-            platform(name, args)
+        "hasReloadSupport", "hasWorkshopSupport" -> false
+        "getValueById" -> dom.getAttribute(args.single() as String, "value").orEmpty()
+        "mp.loadUsername" -> dom.setAttribute("username", "value", client.snapshot().playerName)
+        "mp.getUsernameFromInterface" -> dom.getAttribute("username", "value").orEmpty().trim()
+        "refreshServerList" -> {
+            if (GameContentCapability.SERVER_DIRECTORY !in content().capabilities) {
+                dom.setInnerRml("serverListData", "当前宿主未提供服务器目录")
+                dom.setAttribute("refreshButton", "disabled", "disabled")
+            } else if (serverRefresh == null) {
+                val done = java.util.concurrent.atomic.AtomicBoolean()
+                serverRefresh = done
+                dom.setInnerRml("serverListData", "正在刷新…")
+                request(GameContentRequest.RefreshServers) { done.set(true) }
+            }
+            null
         }
+        "mods.loadMods" -> mods.load()
+        "mods.setModFilter" -> mods.filter(args.single() as String)
+        "mods.applyModFilter" -> mods.filter()
+        "mods.disableAllAsk" -> mods.disableAll()
+        "mods.saveMods" -> mods.save(reload = false)
+        "mods.reloadModDataAsk" -> mods.save(reload = true)
+        "open", "openAfterHelpPopup", "openIfNotDemo" -> navigate(name, args, args.getOrNull(1) as? String ?: mode)
+        "back", "backOrClose", "backWarnIfOverlappingKeyBinding" -> {
+            navigate(if (name == "backOrClose") name else "back", args, previousModes.lastOrNull() ?: "maps/skirmish", back = true)
+        }
+        "getMapThumbnail" -> thumbnail(args.single() as String)
+        "getHTMLMapNameFromPath", "getMapNameFromPath" -> {
+            val mapId = args.single() as String
+            scenarios()?.find { it.mapId == mapId }?.title
+                ?: client.snapshot().maps.find { it.id == mapId }?.title
+                ?: mapId.substringAfterLast('/').removeSuffix(".tmx")
+        }
+        "showLevelOptions" -> {
+            dom.setAttribute("aiDifficulty", "value", difficulty().toString())
+            // StartScenario 当前只接受场景和难度，避免提交时悄悄丢弃其他选择。
+            for (id in listOf("numberOfAIs", "aiTeams", "typeSelector")) {
+                if (dom.getInnerRml(id) != null) dom.setAttribute(id, "disabled", "disabled")
+            }
+            if (dom.getInnerRml("advancedButton") != null) dom.setAttribute("advancedButton", "style", "display: none;")
+            null
+        }
+        "showSandboxMapSelect", "showSandboxMapSelectOnChange" -> {
+            if (scenarios(sandbox = true).isNullOrEmpty()) rejected("当前宿主未提供沙盒地图")
+            else invoke("open", listOf("levelSelect.rml", SANDBOX))
+            null
+        }
+        "loadConfigAndStartSwitchToAdvanced", "loadConfigAndStartNewSandboxInAdvanced" -> {
+            rejected("高级开局设置暂未接入")
+            null
+        }
+        "loadConfigAndStartNewSandbox" -> { startMap(args.first() as String, sandbox = true); null }
         "showMaps" -> { showMaps(); null }
         "loadGame" -> {
             val id = args.single() as String
@@ -99,14 +161,10 @@ class OriginalGameScripts(
             check(replay.unavailableReason == null) { replay.unavailableReason.orEmpty() }
             request(GameContentRequest.PlayReplay(id)); null
         }
-        "startNew" -> {
-            val id = args.first() as String
-            require(client.snapshot().maps.any { it.id == id }) { "Unknown original map: $id" }
-            submit(GameCommand.StartSinglePlayer(id)); null
-        }
+        "startNew", "loadConfigAndStartNew" -> { startMap(args.first() as String); null }
         "loadSettings" -> { loadSettings(); null }
         "saveSettings" -> {
-            submit(GameCommand.ApplySettings(settings.associate { setting ->
+            if (settings.isNotEmpty()) submit(GameCommand.ApplySettings(settings.associate { setting ->
                 setting.id to if (setting.kind == SettingKind.BOOLEAN) (dom.getAttribute(setting.id, "checked") != null).toString()
                 else checkNotNull(dom.getAttribute(setting.id, "value")) { "Missing setting value: ${setting.id}" }
             })); null
@@ -119,6 +177,53 @@ class OriginalGameScripts(
         }
         else -> platform(name, args)
     }
+
+    private fun showServers() {
+        val directory = content()
+        val text = directory.errors[GameContentCapability.SERVER_DIRECTORY]
+            ?: directory.servers.joinToString("\n") { it.title }.ifEmpty { "暂无服务器" }
+        dom.setInnerRml("serverListData", escape(text))
+    }
+
+    private fun navigate(name: String, args: List<Any?>, next: String, back: Boolean = false): Any? {
+        // 载入文档会同步求值占位符。只有平台成功切页，才允许历史栈前进或后退。
+        val previous = mode
+        mode = next
+        var loaded = false
+        try {
+            val result = platform(name, args)
+            loaded = true
+            if (back) previousModes.removeLastOrNull() else previousModes.addLast(previous)
+            return result
+        } finally {
+            if (!loaded) mode = previous
+        }
+    }
+
+    private fun scenarios(sandbox: Boolean = false) = (client as? GameContent)?.content()
+        ?.takeIf { GameContentCapability.SCENARIOS in it.capabilities }
+        ?.scenarios?.filter { (it.kind == GameContentSnapshot.ScenarioKind.SANDBOX) == sandbox }
+
+    private fun difficulty() = client.snapshot().settings.find { it.id == "aiDifficulty" }?.value?.toIntOrNull() ?: 0
+
+    private fun startMap(mapId: String, sandbox: Boolean = false) {
+        val available = scenarios(sandbox)
+        if (sandbox && available.isNullOrEmpty()) {
+            rejected("当前宿主未提供沙盒地图")
+            return
+        }
+        if (available == null) {
+            require(client.snapshot().maps.any { it.id == mapId }) { "Unknown original map: $mapId" }
+            submit(GameCommand.StartSinglePlayer(mapId))
+            return
+        }
+        val selected = requireNotNull(available.singleOrNull { it.mapId == mapId }) { "Unknown original map: $mapId" }
+        selected.unavailableReason?.let { rejected(it); return }
+        val level = dom.getAttribute("aiDifficulty", "value")?.toInt() ?: difficulty()
+        request(GameContentRequest.StartScenario(selected.id, level))
+    }
+
+    private fun thumbnail(id: String) = "thumbnail:assets:" + id.removeSuffix(".tmx") + "_map.png"
 
     private fun showMaps() {
         val action: String
@@ -136,9 +241,14 @@ class OriginalGameScripts(
                 action = "loadReplay"
                 entries = snapshot.replays.map { it.id to (it.title + (it.unavailableReason?.let { reason -> " ($reason)" } ?: "")) }
             }
+            SANDBOX -> {
+                action = "sandboxOptions.rml"
+                entries = scenarios(sandbox = true).orEmpty().map { it.mapId to it.title }
+            }
             else -> {
-                action = "startNew"
-                entries = client.snapshot().maps.filter { it.id.startsWith("$mode/") }.map { it.id to it.title }
+                action = "levelOptions.rml"
+                entries = scenarios()?.filter { it.mapId.startsWith("$mode/") }?.map { it.mapId to it.title }
+                    ?: client.snapshot().maps.filter { it.id.startsWith("$mode/") }.map { it.id to it.title }
             }
         }
         val template = checkNotNull(dom.getInnerRml("mapTemplateHolder")) { "Missing original map template" }
@@ -146,18 +256,22 @@ class OriginalGameScripts(
         // 保留原文档的图片、编辑按钮和布局；仅替换原版 Root.showMaps 的四个模板字段。
         val markup = entries.mapIndexed { index, (id, title) ->
             val argument = "'" + id.replace("\\", "\\\\").replace("'", "\\'") + "'"
-            val script = if (savesOnly) "$action($argument)" else "open('levelOptions.rml', $argument)"
+            val script = if (savesOnly) "$action($argument)" else "open('$action', $argument)"
             val edit = if (savesOnly) "${action}Edit($argument)" else ""
             val image = if (savesOnly) "" else {
                 val eagerLimit = if (mode.startsWith("/SD/")) 2 else 18
-                (if (index > eagerLimit) "lazy:" else "") + "thumbnail:assets:" +
-                    id.replace(".tmx", "") + "_map.png"
+                (if (index > eagerLimit) "lazy:" else "") + thumbnail(id)
             }
             val values = mapOf("_NAME_" to title, "_ONCLICK_" to script, "_ONCLICKEDIT_" to edit, "_IMG_" to image)
             // 单次替换避免名称中的模板标记被再次当作代码或图片字段展开。
             Regex("_NAME_|_ONCLICK_|_ONCLICKEDIT_|_IMG_").replace(template) { escape(values.getValue(it.value)) }
         }.joinToString("")
-        dom.setInnerRml("mapHolder", markup)
+        val emptyMessage = when (mode) {
+            "saves" -> "暂无存档"
+            "replays" -> "暂无回放"
+            else -> "当前目录没有可用地图"
+        }
+        dom.setInnerRml("mapHolder", markup.ifEmpty { "<p>$emptyMessage</p>" })
         val classes = dom.getAttribute("mapHolder", "class").orEmpty().split(Regex("\\s+"))
             .filter { it.isNotEmpty() && it != "savesOnly" && it != "notSavesOnly" }
         dom.setAttribute("mapHolder", "class", (classes + if (savesOnly) "savesOnly" else "notSavesOnly").joinToString(" "))
@@ -190,11 +304,12 @@ class OriginalGameScripts(
 
     private fun content() = checkNotNull(client as? GameContent) { "Original content service is unavailable" }.content()
 
-    private fun request(request: GameContentRequest) {
+    private fun request(request: GameContentRequest, completed: (GameContentResult) -> Unit = {}) {
         val service = checkNotNull(client as? GameContent) { "Original content service is unavailable" }
         check(request.capability in service.content().capabilities) { "Unsupported original action: ${request.capability}" }
         service.request(request) { result ->
             if (result is GameContentResult.Rejected) rejected(result.reason)
+            completed(result)
         }
     }
 
@@ -202,7 +317,8 @@ class OriginalGameScripts(
      * 原文档表达式的分词辅助入口。
      */
     companion object {
-        private fun escape(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
+        private const val SANDBOX = "sandbox"
+        internal fun escape(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
 
         /**
          * 按顶层分隔符切分，保留引号或括号内的分隔符。
