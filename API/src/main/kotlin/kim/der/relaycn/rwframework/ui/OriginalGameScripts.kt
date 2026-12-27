@@ -131,9 +131,16 @@ class OriginalGameScripts(
         }
         "showLevelOptions" -> {
             dom.setAttribute("aiDifficulty", "value", difficulty().toString())
-            // StartScenario 当前只接受场景和难度，避免提交时悄悄丢弃其他选择。
-            for (id in listOf("numberOfAIs", "aiTeams", "typeSelector")) {
-                if (dom.getInnerRml(id) != null) dom.setAttribute(id, "disabled", "disabled")
+            val sandbox = dom.getInnerRml("typeSelector") != null
+            if (sandbox) {
+                dom.setAttribute("typeSelector", "disabled", "disabled")
+                val defaults = content().sandboxDefaults
+                dom.setAttribute("numberOfAIs", "value", defaults.aiCount.toString())
+                dom.setAttribute("aiTeams", "value", if (defaults.teamedUp) (defaults.alliedAiCount + 1).toString() else "5")
+            } else if (!isSkirmish(mode, scenarios()?.find { it.mapId == mode })) {
+                for (id in listOf("numberOfAIs", "aiTeams")) {
+                    if (dom.getInnerRml(id) != null) dom.setAttribute(id, "disabled", "disabled")
+                }
             }
             if (dom.getInnerRml("advancedButton") != null) dom.setAttribute("advancedButton", "style", "display: none;")
             null
@@ -206,21 +213,43 @@ class OriginalGameScripts(
 
     private fun difficulty() = client.snapshot().settings.find { it.id == "aiDifficulty" }?.value?.toIntOrNull() ?: 0
 
+    private fun isSkirmish(mapId: String, scenario: GameContentSnapshot.Scenario?) =
+        if (scenario == null) mapId.startsWith("maps/skirmish/") else scenario.kind == GameContentSnapshot.ScenarioKind.SKIRMISH
+
     private fun startMap(mapId: String, sandbox: Boolean = false) {
         val available = scenarios(sandbox)
         if (sandbox && available.isNullOrEmpty()) {
             rejected("当前宿主未提供沙盒地图")
             return
         }
-        if (available == null) {
+        val selected = if (available == null) {
             require(client.snapshot().maps.any { it.id == mapId }) { "Unknown original map: $mapId" }
-            submit(GameCommand.StartSinglePlayer(mapId))
+            null
+        } else {
+            requireNotNull(available.singleOrNull { it.mapId == mapId }) { "Unknown original map: $mapId" }
+        }
+        selected?.unavailableReason?.let { rejected(it); return }
+        val level = dom.getAttribute("aiDifficulty", "value")?.toInt() ?: difficulty()
+        val options = try {
+            if (sandbox || isSkirmish(mapId, selected)) readSkirmishOptions(sandbox) else null
+        } catch (failure: IllegalArgumentException) {
+            rejected(failure.message ?: "无效的 AI 配置")
             return
         }
-        val selected = requireNotNull(available.singleOrNull { it.mapId == mapId }) { "Unknown original map: $mapId" }
-        selected.unavailableReason?.let { rejected(it); return }
-        val level = dom.getAttribute("aiDifficulty", "value")?.toInt() ?: difficulty()
-        request(GameContentRequest.StartScenario(selected.id, level))
+        if (selected == null) submit(GameCommand.StartSinglePlayer(mapId, level, options))
+        else request(GameContentRequest.StartScenario(selected.id, level, options))
+    }
+
+    private fun readSkirmishOptions(sandbox: Boolean): SkirmishOptions? {
+        val count = dom.getAttribute("numberOfAIs", "value")
+        val teams = dom.getAttribute("aiTeams", "value")
+        if (count == null && teams == null) return null
+        val total = requireNotNull(count?.toIntOrNull()) { "无效的 AI 数量" }
+        // 原版 RML 用 1 至 4 表示 0 至 3 名盟友，第 5 项是混战。
+        val mode = requireNotNull(teams?.toIntOrNull()?.takeIf { it in 1..5 }) { "无效的 AI 队伍" }
+        val options = SkirmishOptions(total, if (mode == 5) 0 else mode - 1, mode != 5)
+        options.validateFor(skirmishMap = true, sandbox = sandbox)
+        return options
     }
 
     private fun thumbnail(id: String) = "thumbnail:assets:" + id.removeSuffix(".tmx") + "_map.png"

@@ -10,6 +10,67 @@ import javax.xml.parsers.DocumentBuilderFactory
 /** 通过生成的事件验证原模板替换与脚本参数不会互相污染。 */
 class OriginalGameScriptsTest {
     @Test
+    fun validatesOptionsBeforeStartingTheEngine() {
+        assertThrows(IllegalArgumentException::class.java) { SkirmishOptions(3, 1, teamedUp = false) }
+        assertThrows(IllegalArgumentException::class.java) { SkirmishOptions(7, 4) }
+        assertThrows(IllegalArgumentException::class.java) { SkirmishOptions(-1) }
+        assertThrows(IllegalArgumentException::class.java) { SkirmishOptions().validateFor(false, false) }
+        assertThrows(IllegalArgumentException::class.java) { SkirmishOptions(0).validateFor(true, false) }
+        SkirmishOptions(0).validateFor(false, true)
+    }
+
+    @Test
+    fun readsTeamOptionsOnlyForSkirmishAndSandbox() {
+        val map = "custom/test.tmx"
+        val campaign = "maps/normal/first.tmx"
+        with(DocumentFixture(GameContentSnapshot(
+            capabilities = setOf(GameContentCapability.SCENARIOS),
+            scenarios = listOf(
+                GameContentSnapshot.Scenario("play", "test", GameContentSnapshot.ScenarioKind.SKIRMISH, map),
+                GameContentSnapshot.Scenario("edit", "test", GameContentSnapshot.ScenarioKind.SANDBOX, map),
+                GameContentSnapshot.Scenario("first", "first", GameContentSnapshot.ScenarioKind.CAMPAIGN, campaign),
+            ),
+        ))) {
+            markup["numberOfAIs"] = ""
+            markup["aiTeams"] = ""
+            scripts.execute("open('levelOptions.rml', '$map'); showLevelOptions()")
+            assertNull(getAttribute("numberOfAIs", "disabled"))
+            assertNull(getAttribute("aiTeams", "disabled"))
+            setAttribute("aiDifficulty", "value", "-1")
+            setAttribute("numberOfAIs", "value", "7")
+            setAttribute("aiTeams", "value", "4")
+            scripts.execute("loadConfigAndStartNew(mode)")
+            assertEquals(GameContentRequest.StartScenario("play", -1, SkirmishOptions(7, 3)), requests.single())
+            setAttribute("aiTeams", "value", "5")
+            scripts.execute("loadConfigAndStartNew(mode)")
+            assertEquals(GameContentRequest.StartScenario("play", -1, SkirmishOptions(7, 0, false)), requests.last())
+            setAttribute("numberOfAIs", "value", "0")
+            scripts.execute("loadConfigAndStartNewSandbox(mode)")
+            assertEquals(GameContentRequest.StartScenario("edit", -1, SkirmishOptions(0, 0, false)), requests.last())
+            scripts.execute("loadConfigAndStartNew('$campaign')")
+            assertEquals(GameContentRequest.StartScenario("first", -1), requests.last())
+            for ((count, teams) in listOf(0 to 1, 8 to 1, 1 to 4, 4 to 6, 4 to 0)) {
+                setAttribute("numberOfAIs", "value", count.toString())
+                setAttribute("aiTeams", "value", teams.toString())
+                scripts.execute("loadConfigAndStartNew(mode)")
+            }
+            assertEquals(4, requests.size)
+            assertEquals(5, rejections.size)
+        }
+    }
+
+    @Test
+    fun passesDifficultyAndTeamsToMapOnlyClient() {
+        with(DocumentFixture(GameContentSnapshot())) {
+            setAttribute("aiDifficulty", "value", "3")
+            setAttribute("numberOfAIs", "value", "2")
+            setAttribute("aiTeams", "value", "2")
+            scripts.execute("startNew('maps/skirmish/test.tmx')")
+            assertEquals(GameCommand.StartSinglePlayer("maps/skirmish/test.tmx", 3, SkirmishOptions(2, 1)), commands.single())
+        }
+    }
+
+    @Test
     fun skipsUnavailableDirectoryAndIgnoresResultsAfterNavigation() {
         val fixture = DocumentFixture(GameContentSnapshot())
         with(fixture) {
@@ -108,6 +169,8 @@ class OriginalGameScriptsTest {
 
     private class DocumentFixture(val data: GameContentSnapshot) : OriginalUiScriptHost, GameClient, GameContent {
         val requests = mutableListOf<GameContentRequest>()
+        val commands = mutableListOf<GameCommand>()
+        val rejections = mutableListOf<String>()
         val markup = mutableMapOf(
             "mapTemplateHolder" to """<button onclick="_ONCLICK_">_NAME_<img src="_IMG_"/></button>""",
             "modTemplate" to """<label for="_ID_">_NAME_</label><input id="_ID_" type="checkbox"/>""",
@@ -115,10 +178,14 @@ class OriginalGameScriptsTest {
         private val attributes = mutableMapOf<Pair<String, String>, String>()
         val scripts = OriginalGameScripts(this, this, { name, _ ->
             check(name in setOf("open", "backOrClose")) { name }
-        }, { error(it) })
+        }, { rejections += it })
 
-        override fun snapshot() = GameSnapshot(settings = listOf(GameSetting("aiDifficulty", "AI", "2", SettingKind.NUMBER)))
-        override fun submit(command: GameCommand, completion: (CommandResult) -> Unit) = error(command.toString())
+        override fun snapshot() = GameSnapshot(maps = listOf(GameMap("maps/skirmish/test.tmx", "test")),
+            settings = listOf(GameSetting("aiDifficulty", "AI", "2", SettingKind.NUMBER)))
+        override fun submit(command: GameCommand, completion: (CommandResult) -> Unit) {
+            commands += command
+            completion(CommandResult.Success)
+        }
         override fun subscribe(listener: GameListener) = Subscription {}
         override fun content() = data
         override fun request(request: GameContentRequest, completion: (GameContentResult) -> Unit) {

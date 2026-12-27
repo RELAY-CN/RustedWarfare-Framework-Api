@@ -54,8 +54,13 @@ sealed class GameCommand {
      *
      * @property mapId [GameSnapshot.maps] 中的地图标识
      * @property difficulty 原版引擎的 AI 难度级别，合法范围由宿主校验
+     * @property skirmish 遭遇战 AI 配置，省略时使用宿主默认值，其他地图须省略
      */
-    data class StartSinglePlayer(val mapId: String, val difficulty: Int = 0) : GameCommand()
+    data class StartSinglePlayer(
+        val mapId: String,
+        val difficulty: Int = 0,
+        val skirmish: SkirmishOptions? = null,
+    ) : GameCommand()
     /**
      * 请求暂停当前游戏，实际可用性及联机限制由宿主决定。
      */

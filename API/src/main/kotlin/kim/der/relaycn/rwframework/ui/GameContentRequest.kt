@@ -14,8 +14,13 @@ sealed class GameContentRequest(val capability: GameContentCapability) {
      *
      * @property scenarioId 当前场景目录中的稳定标识
      * @property difficulty 引擎难度级别，范围由宿主校验
+     * @property skirmish 遭遇战或沙盒 AI 配置，省略时沿用宿主的场景默认值，其他场景须省略
      */
-    data class StartScenario(val scenarioId: String, val difficulty: Int = 0) : GameContentRequest(GameContentCapability.SCENARIOS)
+    data class StartScenario(
+        val scenarioId: String,
+        val difficulty: Int = 0,
+        val skirmish: SkirmishOptions? = null,
+    ) : GameContentRequest(GameContentCapability.SCENARIOS)
     /**
      * 创建存档；默认拒绝覆盖同名存档。
      *

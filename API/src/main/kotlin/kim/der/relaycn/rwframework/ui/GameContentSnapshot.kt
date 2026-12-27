@@ -14,6 +14,7 @@ package kim.der.relaycn.rwframework.ui
  * @property keyBindings 动作的当前按键绑定
  * @property about 版本、版权及外部链接
  * @property pluginPages 插件提供的页面和显式动作
+ * @property sandboxDefaults 沙盒未指定 AI 配置时的宿主默认值，供选图页初始化控件
  */
 data class GameContentSnapshot(
     val capabilities: Set<GameContentCapability> = emptySet(),
@@ -27,6 +28,7 @@ data class GameContentSnapshot(
     val keyBindings: List<KeyBinding> = emptyList(),
     val about: About? = null,
     val pluginPages: List<PluginPage> = emptyList(),
+    val sandboxDefaults: SkirmishOptions = SkirmishOptions(),
 ) {
     /** 单人内容分类，对应原版战役、遭遇战、挑战和沙盒入口。 */
     enum class ScenarioKind {
