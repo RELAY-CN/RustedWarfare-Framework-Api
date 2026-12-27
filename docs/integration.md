@@ -4,8 +4,9 @@
 
 ## 公共边界
 
-`API` 定义两组接口。渲染接口是 `RenderBackend` 和静态入口 `GameGL`；业务与界面接口位于 `kim.der.relaycn.rwframework.ui`，包括 `GameClient`、`GameUi`、`UiHost` 和 `GameUiController`。
-两组接口分别解决调用桥接和 UI 替换问题，不应把 GL 静态调用重定向等同于更换窗口、Activity 或游戏循环。
+`API` 提供 `RenderBackend` 和静态入口 `GameGL` 来转发绘图调用。`kim.der.relaycn.rwframework.ui` 中的 `GameClient`、`GameUi`、`UiHost` 和 `GameUiController` 提供 UI 替换所需的业务和宿主接口。
+
+`RustedWarfare-For-libGDX` 的桌面和 Android 宿主使用这些接口以及插件契约，并接入各自的平台模块。RW-HPS (IronCore) 使用同一模块中的[无头房间契约](#rw-hps-ironcore)。
 
 使用 `GameGL` 的发行包在 `META-INF/services/kim.der.relaycn.rwframework.RenderBackend` 中登记**恰好一个**后端实现。`GameGL` 通过 `ServiceLoader.single()` 加载，缺失或重复都会失败。
 
@@ -13,7 +14,7 @@
 
 - `API-Desktop-Hook` 保存桌面 Game-Lib 和 Slick 的 ASM-Framework Mixin。启动、房间字体、音频、IME 和纹理生命周期交给 `DesktopBackend`，GL 调用转到公共接口。这条路径适用于旧桌面宿主。
 - `API-Render-Tools` 的 `GameRenderCalls` 把桌面 GL 和 Android GLES20 的同签名静态调用转给 `GameGL`。两端从同一个桥接类读取签名。
-- `API-Desktop-Tools` 在构建时加载 ASM-Framework，注册 PC Mixin，检查原版 JAR 的 SHA-256 并组包。运行游戏无需携带补丁器；不匹配的原版 JAR 会被拒绝。
+- `API-Desktop-Tools` 在构建时加载 ASM-Framework，注册 PC Mixin，检查原版 JAR 的 SHA-256 并组包，也为 Headless 适配提供原生类编译签名。运行游戏无需携带补丁器；不匹配的原版 JAR 会被拒绝。
 - `API-Mobile-Hook` 检查 Android 1.15 APK，提取并改写其中 `classes.dex` 的 GLES20 调用，输出新的 DEX。它本身不替换 Activity，也不完成 APK 重打包与签名。
 
 libGDX Android 宿主使用同模块的 [`HostedAndroidApk`](../API-Mobile-Hook/src/main/kotlin/kim/der/relaycn/rwframework/pe/HostedAndroidApk.kt) 替换安装包名、启动 Activity 和 FileProvider authority，同时展开原版相对组件名。CLI 的三个参数依次为原 APK、输出目录和应用 ID；启动类固定为 `kim.der.relaycn.rwgdx.host.RwGdxActivity`，不能仅靠这些参数改成任意宿主。分享方法中的 authority 一并改写，避免包名改变后无法分享文件。组包示例见 [libGDX Android 构建文档](https://github.com/RELAY-CN/RustedWarfare-For-libGDX/blob/main/docs/build.md#android)。
@@ -40,9 +41,17 @@ libGDX 提交 `ac597bf` 的桌面和 Android 宿主默认选择 `classic`；`Def
 
 [RmlUi](https://github.com/mikke89/RmlUi) 后端通过 JNI 加载原生库，由 libGDX 执行绘制。Linux x86 与 x86_64 的构建位于 libGDX 项目的 `RmlUi/Native`。完整示例见 [UI 接入教程](ui.md)。
 
+## RW-HPS (IronCore)
+
+`Game-Headless` 和 `Server-Core` 共用 `API` 中的 `HeadlessGame` 及房间、帧、地图、任务、玩家、单位目录和脚本契约。`Server-Core` 将这些契约绑定到实际房间及网络连接。
+
+Framework 原有构件缺少无头适配所需的原生类编译签名。`Game-Headless` 在构建时调用 `API-Desktop-Tools` 的 `DesktopNativeSignatures`，读取引擎资源 `kim/der/relaycn/headless/libs.zip`，生成剥离方法体的签名 JAR。`compileOnlyApi` 将签名提供给同仓的 `Server-Core` 编译，发布元数据只传递共享 `API` 和引擎所需的运行依赖。
+
+每个 JVM 房间使用独立加载器，从引擎 JAR 内的同一份 `libs.zip` 读取原始类并应用 Mixin。宿主可通过 `HeadlessGame` 操作已装配的房间，游戏原生类型由房间加载器定义。
+
 ## 本地联调与版本
 
-默认 ASM-Framework 依赖固定为 JitPack 提交 `7ccece8be8`。框架默认版本为 `local`；模块目录、Gradle 路径和本地 Maven artifactId 均使用 `API`、`API-Desktop-Hook`、`API-Mobile-Hook`、`API-Desktop-Tools`、`API-Render-Tools`。
+默认 ASM-Framework 依赖固定为 JitPack 提交 `7ccece8be8`。框架默认版本为 `local`；模块目录、Gradle 路径和本地 Maven artifactId 使用 `API`、`API-Desktop-Hook`、`API-Mobile-Hook`、`API-Desktop-Tools` 和 `API-Render-Tools`。
 
 若需使用 ASM-Framework 当前工作树，先在 ASM-Framework 仓库执行：
 

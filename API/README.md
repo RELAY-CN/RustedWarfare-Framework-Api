@@ -16,8 +16,13 @@ Framework 的公共契约模块，为游戏宿主、界面和插件提供业务�
 | `PluginDeclaration`、`PluginManager` | 声明发现、按需装载、注册与使用租约 |
 | `GameProtocol` | 协议客户端及帧前后回调 |
 | `GameGL`、`RenderBackend` | 静态绘图桥与平台实现 |
+| `HeadlessGame` | RW-HPS (IronCore) 的单房间接口，提供帧状态、地图、任务、单位目录、脚本及玩家操作 |
 
-源码位于 `src/main/kotlin/kim/der/relaycn/rwframework/`。UI 的订阅、切换和线程约束见 UI 接入文档，插件声明格式见插件文档。
+源码位于 `src/main/kotlin/kim/der/relaycn/rwframework/` 与 `src/main/kotlin/kim/der/relaycn/headless/api/`。UI 的订阅、切换和线程约束见 UI 接入文档，插件声明格式见插件文档。
+
+`RustedWarfare-For-libGDX` 的 Desktop、Android 与 RW-HPS (IronCore) 共用本模块。只依赖 `API` 的调用方可以接收宿主提供的 `HeadlessGame`，通过 `gameLinkValue` 读取当前帧和玩家存活状态，通过 `gameUnitData` 查询单位校验信息。`gameScriptRoot.multiplayer` 绑定同一房间的多人脚本。修改游戏状态时，使用 `gameFunction.suspendMainThreadOperations` 在游戏线程执行。
+
+`Server-Core` 在 `AbstractGameModule` 中扩展房间、事件和连接能力。桌面原生类签名由 [API-Desktop-Tools](../API-Desktop-Tools/README.md) 在引擎构建时生成。
 
 ## 构建与接入
 
