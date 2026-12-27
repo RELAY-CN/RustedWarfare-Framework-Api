@@ -15,6 +15,7 @@ Framework 的公共契约模块，为游戏宿主、界面和插件提供业务�
 | `GameContent` | 宿主提供的地图、存档、回放等内容能力 |
 | `PluginDeclaration`、`PluginManager` | 声明发现、按需装载、注册与使用租约 |
 | `GameProtocol` | 协议客户端及帧前后回调 |
+| `FrameCapture` | 在支持的宿主中请求下一幅合成帧的像素 |
 | `GameGL`、`RenderBackend` | 静态绘图桥与平台实现 |
 | `HeadlessGame` | RW-HPS (IronCore) 的单房间接口，提供帧状态、地图、任务、单位目录、脚本及玩家操作 |
 

@@ -45,6 +45,12 @@ fun loadPlugins(base: GameClient, host: UiHost, loader: ClassLoader, selectedIds
 
 桌面 JAR 和 Android DEX 的查找目录、代码加载器和安装方式由宿主定义。框架不会将普通 JVM JAR 自动转换为 Android DEX。构造器只应初始化字段，资源获取应放在 `load`，并在失败或关闭时释放。基类检查不是安全沙箱：插件在宿主进程内执行，拥有宿主的权限。
 
+## 帧采样
+
+需要像素的插件可通过 `context.services.find(FrameCapture::class.java)` 获取 `kim.der.relaycn.rwframework.capture.FrameCapture`。调用 `request()` 后在工作线程等待 `Future<CapturedFrame>`。一次只接受一个未完成请求，宿主暂停或关闭时取消该请求。
+
+采样发生在引擎及 UI 合成完成后。`width`、`height` 是物理像素尺寸，`logicalWidth`、`logicalHeight` 是输入坐标空间尺寸。每次返回独立的 RGBA8888 字节数组，按顶行优先紧排。采样请求与模拟推进无关，录像编码由插件或其消费者处理。
+
 ## 界面与生命周期
 
 `registerUi(factory)` 注册稳定的界面 ID。宿主通过 `manager.createUi(id)` 获取带租约的实例，再交给 `GameUiController`。创建工厂期间也持有租约，工厂不能重入卸载自身插件。`GameUi.showsGameBackground` 表示界面希望宿主显示原版背景场景。
