@@ -6,7 +6,7 @@
 
 `API` 提供 `RenderBackend` 和静态入口 `GameGL` 来转发绘图调用。`kim.der.relaycn.rwframework.ui` 中的 `GameClient`、`GameUi`、`UiHost` 和 `GameUiController` 提供 UI 替换所需的业务和宿主接口。
 
-`RustedWarfare-For-libGDX` 的桌面和 Android 宿主使用这些接口以及插件契约，并接入各自的平台模块。RW-HPS (IronCore) 使用同一模块中的[无头房间契约](#rw-hps-ironcore)。
+`RustedWarfare-For-libGDX` 的桌面和 Android 宿主使用这些接口以及插件契约，并接入各自的平台模块。RW-HPS (IronCore) 使用同一模块中的[共享帧回调](#rw-hps-ironcore)。
 
 使用 `GameGL` 的发行包在 `META-INF/services/kim.der.relaycn.rwframework.RenderBackend` 中登记**恰好一个**后端实现。`GameGL` 通过 `ServiceLoader.single()` 加载，缺失或重复都会失败。
 
@@ -43,11 +43,11 @@ libGDX 提交 `ac597bf` 的桌面和 Android 宿主默认选择 `classic`；`Def
 
 ## RW-HPS (IronCore)
 
-`Game-Headless` 和 `Server-Core` 共用 `API` 中的 `HeadlessGame` 及房间、帧、地图、任务、玩家、单位目录和脚本契约。`Server-Core` 将这些契约绑定到实际房间及网络连接。
+`Game-Headless` 和 `Server-Core` 通过 `API` 的 `GameFrameListener` 接收帧前、帧后回调。与桌面和 Android 的 `GameProtocol` 一样，宿主在游戏帧线程同步调用，步长以秒为单位。libGDX 宿主在 UI 绘制前派发 `afterFrame`，无头宿主在游戏更新和原生渲染结束后派发。
 
 Framework 原有构件缺少无头适配所需的原生类编译签名。`Game-Headless` 在构建时调用 `API-Desktop-Tools` 的 `DesktopNativeSignatures`，读取引擎资源 `kim/der/relaycn/headless/libs.zip`，生成剥离方法体的签名 JAR。`compileOnlyApi` 将签名提供给同仓的 `Server-Core` 编译，发布元数据只传递共享 `API` 和引擎所需的运行依赖。
 
-每个 JVM 房间使用独立加载器，从引擎 JAR 内的同一份 `libs.zip` 读取原始类并应用 Mixin。宿主可通过 `HeadlessGame` 操作已装配的房间，游戏原生类型由房间加载器定义。
+每个 JVM 房间使用独立加载器，从引擎 JAR 内的同一份 `libs.zip` 读取原始类并应用 Mixin。房间生命周期、玩家、单位和脚本接口由 HPS 提供，游戏原生类型由房间加载器定义。
 
 ## 本地联调与版本
 

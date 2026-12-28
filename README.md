@@ -10,7 +10,7 @@
 
 | 模块 | 职责 |
 | --- | --- |
-| [API](API/README.md) | 业务/UI 与 Headless 抽象契约、插件生命周期与设置事务、可替换协议，以及 `GameGL` / `RenderBackend` |
+| [API](API/README.md) | 业务、UI 与帧回调契约、插件生命周期与设置事务、可替换协议，以及 `GameGL` / `RenderBackend` |
 | [API-Desktop-Hook](API-Desktop-Hook/README.md) | 原桌面宿主的启动、字体、音频、纹理等 Mixin |
 | [API-Mobile-Hook](API-Mobile-Hook/README.md) | 校验指定 Android APK，改写 DEX 中的 GLES20 静态调用 |
 | [API-Desktop-Tools](API-Desktop-Tools/README.md) | 校验原版桌面 JAR、应用补丁并组包，提供桌面原生类编译签名 |
@@ -22,7 +22,7 @@
 ## 使用 Framework 的项目
 
 - **RustedWarfare-For-libGDX** 的 Desktop 和 Android 宿主共用 `API` 的业务、界面、插件、协议与渲染契约，分别接入桌面和移动端构建工具。
-- **RW-HPS (IronCore)** 的 `Game-Headless` 与 `Server-Core` 通过同一个 `API` 共享 `HeadlessGame` 等房间契约。`Server-Core` 绑定实际房间、玩家与网络连接。
+- **RW-HPS (IronCore)** 的 `Game-Headless` 与 `Server-Core` 接入同一个 `API` 的 `GameFrameListener`。房间、玩家与脚本由 HPS 管理。
 
 `Game-Headless` 的桌面适配代码还需要原生类签名。构建时，`API-Desktop-Tools` 的 `DesktopNativeSignatures` 从引擎自带的 `libs.zip` 生成仅供编译的签名 JAR。运行时，每个 JVM 房间从同一归档独立定义游戏、Slick、LWJGL、Android 和 HTTP 类。具体接入步骤见[集成说明](docs/integration.md#rw-hps-ironcore)。
 
