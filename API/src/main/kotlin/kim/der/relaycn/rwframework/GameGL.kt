@@ -3,7 +3,7 @@ package kim.der.relaycn.rwframework
 import java.util.ServiceLoader
 
 /** 已改写的 JVM 和 DEX 调用共同使用这些静态入口，每个发行包提供一个后端。 */
-object GameGL : GameRenderer {
+object GameGL : GameRenderer.WithBackend {
     /**
      * 由 API 类加载器发现的唯一渲染后端，首次初始化时创建。
      *
