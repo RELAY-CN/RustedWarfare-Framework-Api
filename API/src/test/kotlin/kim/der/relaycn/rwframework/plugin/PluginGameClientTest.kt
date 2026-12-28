@@ -2,6 +2,7 @@ package kim.der.relaycn.rwframework.plugin
 
 import kim.der.relaycn.rwframework.ui.*
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 
 class PluginGameClientTest {
@@ -45,7 +46,9 @@ class PluginGameClientTest {
             }
         }
     }
-    @Test fun `merges settings and rolls back all values when a commit fails`() {
+    @Test
+    @DisplayName("合并宿主与插件设置并在提交失败时回滚全部值")
+    fun rollsBackMergedSettingsOnCommitFailure() {
         val base = Client()
         val settings = Settings()
         val client = PluginGameClient(base, Host(), listOf(settings)) {}
@@ -64,7 +67,9 @@ class PluginGameClientTest {
         client.close()
     }
 
-    @Test fun `queued old events never reach a replacement subscriber and close cancels queued save`() {
+    @Test
+    @DisplayName("更换订阅后丢弃旧事件并在关闭时取消待保存设置")
+    fun dropsStaleEventsAndCancelsPendingSave() {
         val queue = java.util.ArrayDeque<Runnable>()
         val host = object : UiHost by Host() { override fun post(action: Runnable) { queue.add(action) } }
         val base = Client()
@@ -90,7 +95,9 @@ class PluginGameClientTest {
         assertFalse(settings.enabled)
     }
 
-    @Test fun `observer failure cannot consume a successful save callback`() {
+    @Test
+    @DisplayName("观察者异常时仍交付保存成功回调")
+    fun deliversSaveResultOnObserverFailure() {
         val client = PluginGameClient(Client(), Host(), listOf(Settings())) {}
         client.subscribe(object : GameListener {
             override fun onSnapshot(snapshot: GameSnapshot) = error("observer failed")
@@ -103,7 +110,9 @@ class PluginGameClientTest {
         assertEquals(1, callbacks)
         client.close()
     }
-    @Test fun `rejects invalid settings before mutation and rolls back partially failed commit`() {
+    @Test
+    @DisplayName("写入前校验设置并回滚部分失败的提交")
+    fun validatesSettingsAndRollsBackPartialCommit() {
         val settings = Settings()
         PluginGameClient(Client(), Host(), listOf(settings)) {}.use { client ->
             client.submit(GameCommand.ApplySettings(mapOf("better.legacy" to "invalid"))) { assertTrue(it is CommandResult.Rejected) }
@@ -115,7 +124,9 @@ class PluginGameClientTest {
             assertEquals(1, settings.closes)
         }
     }
-    @Test fun `settings lease prevents unloading provider until client closes`() {
+    @Test
+    @DisplayName("客户端关闭前阻止卸载设置提供方")
+    fun holdsSettingsLeaseUntilClientCloses() {
         val settings = Settings()
         val plugin = object : GamePlugin {
             override val descriptor = PluginDescriptor("better", "1")
@@ -132,7 +143,9 @@ class PluginGameClientTest {
         }
     }
 
-    @Test fun `manager preserves native settings and wrong thread close can be retried`() {
+    @Test
+    @DisplayName("保留宿主设置并允许跨线程关闭失败后重试")
+    fun preservesHostSettingsAndAllowsCloseRetry() {
         val settings = Settings()
         val plugin = object : GamePlugin {
             override val descriptor = PluginDescriptor("better", "1")
@@ -153,7 +166,9 @@ class PluginGameClientTest {
         }
     }
 
-    @Test fun `cleanup failure reports saved state with a separate diagnostic`() {
+    @Test
+    @DisplayName("保存成功后单独报告清理异常")
+    fun reportsCleanupFailureAfterSave() {
         val settings = Settings().apply { failClose = true }
         val events = mutableListOf<GameEvent>()
         PluginGameClient(Client(), Host(), listOf(settings)) {}.use { client ->

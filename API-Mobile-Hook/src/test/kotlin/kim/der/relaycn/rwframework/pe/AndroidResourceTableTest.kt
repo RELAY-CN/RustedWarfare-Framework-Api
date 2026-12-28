@@ -18,7 +18,9 @@ class AndroidResourceTableTest {
         }
     }
 
-    @Test fun `preserves auxiliary bytes and relocates both simple and bag strings`() {
+    @Test
+    @DisplayName("保留辅助资源包并重定位简单值和复合值中的字符串")
+    fun preservesAuxiliaryPackageAndRelocatesStrings() {
         val auxiliary = resourcePackage(0x17, 0, 1)
         val linkedApp = resourcePackage(0x7f, 1, 0)
         val original = table(pool("原文", "译文"), resourcePackage(0x7f, 0, 1), auxiliary)
@@ -38,7 +40,9 @@ class AndroidResourceTableTest {
         assertArrayEquals(linked, table(pool("新资源", "图像路径"), linkedApp))
     }
 
-    @Test fun `rejects unsupported layouts instead of publishing corrupt resources`() {
+    @Test
+    @DisplayName("拒绝不支持的资源表布局和无效字符串索引")
+    fun rejectsUnsupportedResourceLayouts() {
         val original = table(pool("旧"), resourcePackage(0x7f, 0, 0), resourcePackage(0x17, 0, 0))
         val sparse = resourcePackage(0x7f, 0, 0).also { it[288 + 9] = 1 }
         assertThrows(IllegalArgumentException::class.java) { AndroidResourceTable.preserve(original, table(pool("新"), sparse)) }

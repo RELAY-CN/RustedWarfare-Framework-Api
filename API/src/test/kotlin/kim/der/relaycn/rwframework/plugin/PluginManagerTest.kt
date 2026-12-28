@@ -2,6 +2,7 @@ package kim.der.relaycn.rwframework.plugin
 
 import kim.der.relaycn.rwframework.ui.*
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 
 class PluginManagerTest {
@@ -24,7 +25,9 @@ class PluginManagerTest {
         override fun resume() {}
         override fun close() { closes++ }
     }
-    @Test fun `sorts dependencies before loading and rejects missing dependencies before side effects`() {
+    @Test
+    @DisplayName("加载前排序依赖并拒绝缺失的依赖")
+    fun resolvesDependenciesBeforeLoading() {
         val order = mutableListOf<String>()
         val first = TestPlugin(PluginDescriptor("first", "1")) { order.add("first") }
         val second = TestPlugin(PluginDescriptor("second", "1", requires = setOf("first"))) { order.add("second") }
@@ -38,7 +41,9 @@ class PluginManagerTest {
         assertThrows(IllegalStateException::class.java) { PluginManager(services).loadAll(listOf(orphan)) }
         assertEquals(0, orphan.loads)
     }
-    @Test fun `rolls back a failing batch without unloading earlier plugins`() {
+    @Test
+    @DisplayName("仅回滚本批次加载失败的插件")
+    fun rollsBackOnlyFailedBatch() {
         val stable = TestPlugin(PluginDescriptor("stable", "1"))
         val added = TestPlugin(PluginDescriptor("added", "1"))
         val bad = TestPlugin(PluginDescriptor("bad", "1", requires = setOf("added"))) { error("activation failed") }
@@ -51,7 +56,9 @@ class PluginManagerTest {
             assertEquals(1, bad.closes)
         }
     }
-    @Test fun `rejects conflicting registrations and retains active UI until released`() {
+    @Test
+    @DisplayName("拒绝重复界面注册并保护使用中的界面")
+    fun rejectsDuplicateUiAndProtectsActiveLease() {
         val ui = TestUi()
         fun factory() = object : GameUiFactory { override val id = "classic"; override fun create() = ui }
         val plugin = TestPlugin(PluginDescriptor("classic-ui", "1")) { it.registerUi(factory()) }
@@ -69,7 +76,9 @@ class PluginManagerTest {
             assertTrue(manager.uiIds().isEmpty())
         }
     }
-    @Test fun `rejects a different API version and calls from another thread`() {
+    @Test
+    @DisplayName("拒绝不兼容的接口版本和跨线程调用")
+    fun rejectsIncompatibleApiAndCrossThreadAccess() {
         PluginManager(services).use { manager ->
             assertThrows(IllegalArgumentException::class.java) { manager.loadAll(listOf(TestPlugin(PluginDescriptor("future", "1", 2)))) }
             var failure: Throwable? = null
@@ -77,7 +86,9 @@ class PluginManagerTest {
             assertTrue(failure is IllegalStateException)
         }
     }
-    @Test fun `rejects cross plugin setting collision at registration`() {
+    @Test
+    @DisplayName("拒绝跨插件重复注册设置标识")
+    fun rejectsDuplicateSettingIds() {
         fun plugin(id: String) = TestPlugin(PluginDescriptor(id, "1")) { context ->
             context.registerSettings(object : PluginSettings {
                 override fun snapshot() = listOf(GameSetting("foo.bar.option", "选项", "true", SettingKind.BOOLEAN))
@@ -93,7 +104,9 @@ class PluginManagerTest {
         }
     }
 
-    @Test fun `batch activation cannot leak contributions before rollback`() {
+    @Test
+    @DisplayName("激活批次完成前隔离尚未提交的插件贡献")
+    fun isolatesPendingContributions() {
         val ui = TestUi()
         val first = TestPlugin(PluginDescriptor("first", "1")) { context ->
             context.registerUi(object : GameUiFactory { override val id = "ui"; override fun create() = ui })
@@ -107,7 +120,9 @@ class PluginManagerTest {
         }
     }
 
-    @Test fun `factory construction holds a lease and releases it on failure`() {
+    @Test
+    @DisplayName("创建界面期间持有租约并在工厂失败时释放")
+    fun releasesLeaseOnFactoryFailure() {
         PluginManager(services).use { manager ->
             val plugin = TestPlugin(PluginDescriptor("first", "1")) { context ->
                 context.registerUi(object : GameUiFactory {

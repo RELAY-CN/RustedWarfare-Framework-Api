@@ -15,10 +15,13 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringRefere
 import com.android.tools.smali.dexlib2.writer.io.MemoryDataStore
 import com.android.tools.smali.dexlib2.writer.pool.DexPool
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 
 class HostedEngineDexTest {
-    @Test fun `patches share authority and reporter while retaining unrelated code`() {
+    @Test
+    @DisplayName("只修改分享授权域和错误上报方法")
+    fun patchesOnlyShareAuthorityAndErrorReporter() {
         val original = fixture()
         val result = HostedEngineDex.patch(original, "com.corrodinggames.rts.relaycn.libgdx")
         val classes = DexBackedDexFile(null, result).classes

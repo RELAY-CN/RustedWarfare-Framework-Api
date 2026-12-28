@@ -2,11 +2,14 @@ package kim.der.relaycn.rwframework.ui
 
 import kim.der.relaycn.rwframework.plugin.PluginGameClient
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import java.util.ArrayDeque
 
 class GameUiControllerTest {
-    @Test fun `replace preserves client and drops queued old events`() {
+    @Test
+    @DisplayName("更换界面时保留客户端并丢弃旧事件")
+    fun preservesClientAndDropsStaleEvents() {
         val client = Client()
         val host = Host()
         val controller = GameUiController(client, host)
@@ -31,7 +34,9 @@ class GameUiControllerTest {
         assertEquals(2, client.unsubscriptions)
     }
 
-    @Test fun `paused state carries into replacement`() {
+    @Test
+    @DisplayName("更换界面时保留暂停状态")
+    fun preservesPauseOnReplacement() {
         val controller = GameUiController(Client(), Host())
         controller.pause()
         val ui = Ui()
@@ -46,7 +51,9 @@ class GameUiControllerTest {
         assertEquals(1, ui.renders)
     }
 
-    @Test fun `failed attach is closed and leaves no active subscription`() {
+    @Test
+    @DisplayName("界面挂接失败后关闭界面且不建立订阅")
+    fun closesFailedUiBeforeSubscription() {
         val client = Client()
         val controller = GameUiController(client, Host())
         val ui = object : Ui() {
@@ -59,7 +66,9 @@ class GameUiControllerTest {
         assertEquals(1, ui.closed)
     }
 
-    @Test fun `resize failure closes old and new views without losing next replacement`() {
+    @Test
+    @DisplayName("调整尺寸失败后关闭新旧界面并允许再次替换")
+    fun allowsReplacementAfterResizeFailure() {
         val controller = GameUiController(Client(), Host())
         val first = Ui()
         controller.replace(first)
@@ -74,7 +83,9 @@ class GameUiControllerTest {
         assertEquals(1, next.snapshots.size)
     }
 
-    @Test fun `old close failure still releases the incoming UI`() {
+    @Test
+    @DisplayName("旧界面关闭失败时释放待挂接界面")
+    fun closesIncomingUiOnPreviousCloseFailure() {
         val controller = GameUiController(Client(), Host())
         val first = object : Ui() { override fun close() { super.close(); error("close failed") } }
         controller.replace(first)
@@ -85,7 +96,9 @@ class GameUiControllerTest {
         controller.close()
     }
 
-    @Test fun `decorated client delivers both game transitions before drawing the same frame`() {
+    @Test
+    @DisplayName("通过插件客户端在同一帧渲染开局和返回菜单的状态变化")
+    fun rendersPhaseChangesInSameFrame() {
         val base = Client()
         val host = Host()
         val drawn = mutableListOf<GamePhase>()
@@ -107,7 +120,9 @@ class GameUiControllerTest {
         }
     }
 
-    @Test fun `background snapshot cannot rewind a newer host transition`() {
+    @Test
+    @DisplayName("宿主状态更新后忽略排队中的过期后台快照")
+    fun ignoresStaleBackgroundSnapshot() {
         val client = Client()
         val host = Host()
         val ui = Ui()
