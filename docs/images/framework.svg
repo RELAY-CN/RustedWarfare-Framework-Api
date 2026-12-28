@@ -3,14 +3,21 @@
   <desc id="desc">GameUi 直接向 GameClient 提交命令。GameUiController 订阅 GameClient，经 UiHost.post 在渲染线程投递快照和事件，并管理 UI 生命周期。宿主业务适配实现 GameClient 并连接引擎。</desc>
   <defs>
     <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#557789"/></marker>
-    <style>text{font-family:Segoe UI,Microsoft YaHei,sans-serif;fill:#163042}.title{font-size:28px;font-weight:700}.label{font-size:22px;font-weight:600}.small{font-size:16px;fill:#4e6574}.line{stroke:#557789;stroke-width:2;fill:none;marker-end:url(#arrow)}</style>
+    <style>text{font-family:Segoe UI,Microsoft YaHei,sans-serif;fill:#163042}.title{font-size:28px;font-weight:700}.label{font-size:22px;font-weight:600}.small{font-size:18px;fill:#4e6574}.line{stroke:#557789;stroke-width:2;fill:none;marker-end:url(#arrow)}</style>
   </defs>
   <rect width="1120" height="570" rx="20" fill="#f4f8fb"/>
   <text x="40" y="52" class="title">Framework · UI 命令与订阅</text>
-  <text x="40" y="82" class="small">箭头标明调用或数据投递方向；UI 实现与宿主业务适配分离</text>
+  <text x="40" y="82" class="small">界面提交命令，宿主处理业务，控制器把状态送回界面</text>
   <rect x="40" y="112" width="670" height="100" rx="12" fill="#e1edf6"/>
   <text x="62" y="150" class="label">GameUiController + UiHost</text>
   <text x="62" y="183" class="small">渲染线程 · UI 替换 · 生命周期 · 订阅代次与释放</text>
+  <rect x="800" y="112" width="280" height="100" rx="12" fill="#e1edf6"/>
+  <text x="822" y="150" class="label">平台宿主</text>
+  <text x="822" y="183" class="small">桌面窗口 · Android 界面</text>
+  <path d="M800 162H710" class="line"/>
+  <text x="737" y="145" class="small">驱动</text>
+  <path d="M940 212V320" class="line"/>
+  <text x="960" y="270" class="small">装配</text>
   <path d="M180 212V320" class="line"/>
   <text x="200" y="250" class="small">生命周期 / 输入</text>
   <text x="200" y="278" class="small">快照 / 事件</text>
@@ -19,7 +26,7 @@
   <text x="590" y="278" class="small">经 UiHost.post</text>
   <rect x="40" y="320" width="280" height="130" rx="12" fill="#dcefe9"/>
   <text x="62" y="360" class="label">GameUi</text>
-  <text x="62" y="393" class="small">Scene2D / RmlUi / 其他实现</text>
+  <text x="62" y="393" class="small">RmlUi · libRocket · Scene2D</text>
   <text x="62" y="425" class="small">展示快照 · 接受用户操作</text>
   <path d="M320 385H420" class="line"/>
   <text x="337" y="367" class="small">submit</text>
@@ -33,6 +40,6 @@
   <text x="822" y="360" class="label">宿主业务适配</text>
   <text x="822" y="393" class="small">把命令送入引擎线程</text>
   <text x="822" y="425" class="small">游戏业务 · 房间 · 连接</text>
-  <text x="40" y="504" class="small">Controller 不转发业务命令；UI 自行发起的异步回调需自行处理关闭与线程切换。</text>
-  <text x="40" y="538" class="small">来源：API / GameClient、GameUiController、GameUi；图中宿主和 UI 实现由消费项目提供。</text>
+  <text x="40" y="504" class="small">切换界面时，控制器释放旧订阅，宿主继续持有 GameClient。</text>
+  <text x="40" y="538" class="small">界面自行发起的异步请求由界面处理线程切换和关闭后的回调。</text>
 </svg>

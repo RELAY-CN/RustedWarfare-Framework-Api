@@ -1,6 +1,6 @@
 # Rusted Warfare Framework API
 
-把游戏业务、展示界面和平台渲染分开：UI 通过 `GameClient` 发命令、接收快照，宿主通过 `GameUiController` 管理可替换界面；构建工具用 ASM-Framework 改写原版游戏调用。
+Framework 为桌面、Android 和无头宿主提供共享接口。界面通过 `GameClient` 提交操作，`GameUiController` 把快照和事件送回渲染线程。构建工具用 ASM-Framework 改写桌面游戏调用。
 
 [模块与后端接入](docs/integration.md) · [实现可替换 UI](docs/ui.md) · [插件与协议扩展](docs/plugins.md) · [生成 Java-Doc](docs/java-doc.md)
 

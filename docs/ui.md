@@ -79,4 +79,4 @@ fun selectUi(manager: PluginManager, defaultId: String): GameUi {
 }
 ```
 
-libGDX 项目提供的 `classic`（提交 `ac597bf` 的默认界面）、`libgdx`（标准 Scene2D）和 `rmlui` 界面不随本仓库的 `API` 制品提供；具体发现方式与可选 ID 以所使用的宿主版本为准。RmlUi 的原生库、绘制和输入适配位于该项目的 `RmlUi` 模块。参见[插件生命周期与设置扩展](plugins.md)。
+libGDX 宿主默认选择 `rmlui`。界面插件由消费项目分发，支持的平台和 ID 见[宿主接入说明](integration.md#新-libgdx-宿主与-ui)。RmlUi 的原生库、绘制和输入适配位于该项目的 `RmlUi` 模块。参见[插件生命周期与设置扩展](plugins.md)。
