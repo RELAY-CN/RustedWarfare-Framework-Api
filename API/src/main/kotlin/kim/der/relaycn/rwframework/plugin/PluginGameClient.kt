@@ -17,7 +17,10 @@ class PluginGameClient internal constructor(
     private val subscription = delegate.subscribe(object : GameListener {
         override fun onSnapshot(snapshot: GameSnapshot) {
             val recipients = listeners.toList()
-            host.post(Runnable { if (!closed) publish(recipients) })
+            if (closed || recipients.isEmpty()) return
+            // 引擎在绘制前刷新阶段，宿主线程上的通知必须赶上本帧。
+            if (Thread.currentThread() === thread) publish(recipients)
+            else host.post(Runnable { if (!closed) publish(recipients) })
         }
         override fun onEvent(event: GameEvent) {
             val recipients = listeners.toList()

@@ -1,5 +1,6 @@
 package kim.der.relaycn.rwframework.ui
 
+import kim.der.relaycn.rwframework.plugin.PluginGameClient
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import java.util.ArrayDeque
@@ -84,11 +85,50 @@ class GameUiControllerTest {
         controller.close()
     }
 
+    @Test fun `decorated client delivers both game transitions before drawing the same frame`() {
+        val base = Client()
+        val host = Host()
+        val drawn = mutableListOf<GamePhase>()
+        val ui = object : Ui() {
+            override fun render(deltaSeconds: Float) { drawn.add(snapshots.last().phase) }
+        }
+        PluginGameClient(base, host, emptyList()) {}.use { client ->
+            GameUiController(client, host).use { controller ->
+                controller.replace(ui)
+                for (phase in listOf(GamePhase.PLAYING, GamePhase.MENU)) {
+                    base.phase = phase
+                    base.listener!!.onSnapshot(base.snapshot())
+                    controller.render(0.016f)
+                    host.drain()
+                }
+                assertEquals(listOf(GamePhase.PLAYING, GamePhase.MENU), drawn)
+                assertEquals(listOf(GamePhase.ROOM, GamePhase.PLAYING, GamePhase.MENU), ui.snapshots.map { it.phase })
+            }
+        }
+    }
+
+    @Test fun `background snapshot cannot rewind a newer host transition`() {
+        val client = Client()
+        val host = Host()
+        val ui = Ui()
+        GameUiController(client, host).use { controller ->
+            controller.replace(ui)
+            client.phase = GamePhase.CONNECTING
+            kotlin.concurrent.thread { client.listener!!.onSnapshot(client.snapshot()) }.join()
+            assertEquals(GamePhase.ROOM, ui.snapshots.single().phase)
+            client.phase = GamePhase.PLAYING
+            client.listener!!.onSnapshot(client.snapshot())
+            host.drain()
+            assertEquals(listOf(GamePhase.ROOM, GamePhase.PLAYING), ui.snapshots.map { it.phase })
+        }
+    }
+
     private class Client : GameClient {
         var listener: GameListener? = null
         var subscriptions = 0
         var unsubscriptions = 0
-        override fun snapshot() = GameSnapshot(phase = GamePhase.ROOM)
+        var phase = GamePhase.ROOM
+        override fun snapshot() = GameSnapshot(phase = phase)
         override fun subscribe(listener: GameListener): Subscription {
             subscriptions++
             this.listener = listener

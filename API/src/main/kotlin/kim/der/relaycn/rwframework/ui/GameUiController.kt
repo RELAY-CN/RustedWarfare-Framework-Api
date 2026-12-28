@@ -28,20 +28,35 @@ class GameUiController(private val client: GameClient, private val host: UiHost)
         try {
             detach()
             val attachedGeneration = generation
+            val renderThread = Thread.currentThread()
             ui.attach(client, host)
             current = ui
             ui.resize(host.width, host.height)
-            subscription = client.subscribe(object : GameListener {
-                override fun onSnapshot(snapshot: GameSnapshot) = dispatch { it.onSnapshot(snapshot) }
+            val listener = object : GameListener {
+                private val sequence = java.util.concurrent.atomic.AtomicLong()
+                private var delivered = 0L
+
+                override fun onSnapshot(snapshot: GameSnapshot) {
+                    val order = sequence.incrementAndGet()
+                    dispatch(Thread.currentThread() === renderThread) {
+                        // 后台通知可能晚于同帧已交付的状态到达，不能让旧菜单重新出现。
+                        if (order > delivered) {
+                            delivered = order
+                            it.onSnapshot(snapshot)
+                        }
+                    }
+                }
                 override fun onEvent(event: GameEvent) = dispatch { it.onEvent(event) }
-                private fun dispatch(action: (GameUi) -> Unit) {
-                    host.post(Runnable {
+                private fun dispatch(immediate: Boolean = false, action: (GameUi) -> Unit) {
+                    val delivery = Runnable {
                         // 已排队的旧订阅事件不能泄漏到新 UI。
                         if (generation == attachedGeneration && current === ui) action(ui)
-                    })
+                    }
+                    if (immediate) delivery.run() else host.post(delivery)
                 }
-            })
-            ui.onSnapshot(client.snapshot())
+            }
+            subscription = client.subscribe(listener)
+            listener.onSnapshot(client.snapshot())
             if (paused) ui.pause()
         } catch (failure: Throwable) {
             if (current === ui) {
