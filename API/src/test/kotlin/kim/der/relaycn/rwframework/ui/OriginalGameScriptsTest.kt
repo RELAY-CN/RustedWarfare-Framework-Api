@@ -12,11 +12,13 @@ class OriginalGameScriptsTest {
     @Test
     fun validatesOptionsBeforeStartingTheEngine() {
         assertThrows(IllegalArgumentException::class.java) { SkirmishOptions(3, 1, teamedUp = false) }
-        assertThrows(IllegalArgumentException::class.java) { SkirmishOptions(7, 4) }
+        assertThrows(IllegalArgumentException::class.java) { SkirmishOptions(10) }
+        assertThrows(IllegalArgumentException::class.java) { SkirmishOptions(9, 5) }
         assertThrows(IllegalArgumentException::class.java) { SkirmishOptions(-1) }
         assertThrows(IllegalArgumentException::class.java) { SkirmishOptions().validateFor(false, false) }
         assertThrows(IllegalArgumentException::class.java) { SkirmishOptions(0).validateFor(true, false) }
         SkirmishOptions(0).validateFor(false, true)
+        SkirmishOptions(9, 4).validateFor(true, false)
     }
 
     @Test
@@ -37,19 +39,19 @@ class OriginalGameScriptsTest {
             assertNull(getAttribute("numberOfAIs", "disabled"))
             assertNull(getAttribute("aiTeams", "disabled"))
             setAttribute("aiDifficulty", "value", "-1")
-            setAttribute("numberOfAIs", "value", "7")
+            setAttribute("numberOfAIs", "value", "9")
             setAttribute("aiTeams", "value", "4")
             scripts.execute("loadConfigAndStartNew(mode)")
-            assertEquals(GameContentRequest.StartScenario("play", -1, SkirmishOptions(7, 3)), requests.single())
+            assertEquals(GameContentRequest.StartScenario("play", -1, SkirmishOptions(9, 3)), requests.single())
             setAttribute("aiTeams", "value", "5")
             scripts.execute("loadConfigAndStartNew(mode)")
-            assertEquals(GameContentRequest.StartScenario("play", -1, SkirmishOptions(7, 0, false)), requests.last())
+            assertEquals(GameContentRequest.StartScenario("play", -1, SkirmishOptions(9, 0, false)), requests.last())
             setAttribute("numberOfAIs", "value", "0")
             scripts.execute("loadConfigAndStartNewSandbox(mode)")
             assertEquals(GameContentRequest.StartScenario("edit", -1, SkirmishOptions(0, 0, false)), requests.last())
             scripts.execute("loadConfigAndStartNew('$campaign')")
             assertEquals(GameContentRequest.StartScenario("first", -1), requests.last())
-            for ((count, teams) in listOf(0 to 1, 8 to 1, 1 to 4, 4 to 6, 4 to 0)) {
+            for ((count, teams) in listOf(0 to 1, 10 to 1, 1 to 4, 4 to 6, 4 to 0)) {
                 setAttribute("numberOfAIs", "value", count.toString())
                 setAttribute("aiTeams", "value", teams.toString())
                 scripts.execute("loadConfigAndStartNew(mode)")
