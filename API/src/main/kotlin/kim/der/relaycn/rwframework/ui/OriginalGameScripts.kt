@@ -20,6 +20,7 @@ class OriginalGameScripts(
     private val previousModes = ArrayDeque<String>()
     private val mods = OriginalModList(dom, ::content, ::request)
     private var settings = emptyList<GameSetting>()
+    private var pendingSave: java.util.concurrent.atomic.AtomicReference<CommandResult>? = null
     private var serverRefresh: java.util.concurrent.atomic.AtomicBoolean? = null
 
     /**
@@ -31,7 +32,26 @@ class OriginalGameScripts(
      * @throws IllegalArgumentException 引号或括号不闭合，或表达式格式无效
      * @throws IllegalStateException 所需内容、DOM 或业务状态不可用
      */
-    override fun execute(script: String) { split(script, ';').filter { it.isNotBlank() }.forEach { evaluate(it) } }
+    override fun execute(script: String) {
+        val calls = split(script, ';').map { it.trim() }.filter { it.isNotEmpty() }
+        // 原版保存按钮紧接着执行返回，只有提交成功后才允许退出当前文档。
+        if (calls.size == 2 && calls.first() == "saveSettings()" &&
+            calls.last() in setOf("back()", "backWarnIfOverlappingKeyBinding()") && settings.isNotEmpty()
+        ) {
+            if (pendingSave != null) return
+            val result = java.util.concurrent.atomic.AtomicReference<CommandResult>()
+            val command = settingsCommand()
+            pendingSave = result
+            try {
+                client.submit(command, result::set)
+            } catch (failure: Exception) {
+                if (pendingSave === result) pendingSave = null
+                throw failure
+            }
+            return
+        }
+        calls.forEach { evaluate(it) }
+    }
     /**
      * 校验已加载文档使用小写 .rml 扩展名，此实现不在此处绑定 DOM。
      *
@@ -41,6 +61,7 @@ class OriginalGameScripts(
     override fun documentLoaded(path: String) {
         require(path.endsWith(".rml"))
         mods.reset()
+        pendingSave = null
         settings = emptyList()
         serverRefresh = null
     }
@@ -52,6 +73,14 @@ class OriginalGameScripts(
      */
     override fun update(deltaSeconds: Float) {
         require(deltaSeconds.isFinite() && deltaSeconds >= 0)
+        pendingSave?.get()?.let { result ->
+            pendingSave = null
+            when (result) {
+                CommandResult.Success -> invoke("back", emptyList())
+                is CommandResult.Rejected -> rejected(result.message)
+            }
+            return
+        }
         mods.update()
         if (serverRefresh?.get() == true) {
             serverRefresh = null
@@ -171,12 +200,14 @@ class OriginalGameScripts(
         "startNew", "loadConfigAndStartNew" -> { startMap(args.first() as String); null }
         "loadSettings" -> { loadSettings(); null }
         "saveSettings" -> {
-            if (settings.isNotEmpty()) submit(GameCommand.ApplySettings(settings.associate { setting ->
-                setting.id to if (setting.kind == SettingKind.BOOLEAN) (dom.getAttribute(setting.id, "checked") != null).toString()
-                else checkNotNull(dom.getAttribute(setting.id, "value")) { "Missing setting value: ${setting.id}" }
-            })); null
+            if (settings.isNotEmpty() && pendingSave == null) submit(settingsCommand())
+            null
         }
-        "closeSettings" -> { settings = emptyList(); null }
+        "closeSettings" -> {
+            pendingSave = null
+            settings = emptyList()
+            null
+        }
         "updateRenderScaleInSettings" -> {
             listOf("uiRenderScale", "renderDensity").forEach { id ->
                 if (dom.getInnerRml(id + "Display") != null) dom.setInnerRml(id + "Display", "x" + escape(dom.getAttribute(id, "value").orEmpty()))
@@ -305,6 +336,11 @@ class OriginalGameScripts(
             .filter { it.isNotEmpty() && it != "savesOnly" && it != "notSavesOnly" }
         dom.setAttribute("mapHolder", "class", (classes + if (savesOnly) "savesOnly" else "notSavesOnly").joinToString(" "))
     }
+
+    private fun settingsCommand() = GameCommand.ApplySettings(settings.associate { setting ->
+        setting.id to if (setting.kind == SettingKind.BOOLEAN) (dom.getAttribute(setting.id, "checked") != null).toString()
+        else checkNotNull(dom.getAttribute(setting.id, "value")) { "Missing setting value: ${setting.id}" }
+    })
 
     private fun loadSettings() {
         settings = client.snapshot().settings.filter { dom.getInnerRml(it.id) != null }

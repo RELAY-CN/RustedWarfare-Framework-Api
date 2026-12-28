@@ -169,8 +169,40 @@ class OriginalGameScriptsTest {
         }
     }
 
+    @Test
+    fun waitsForSettingsBeforeReturning() {
+        with(DocumentFixture(GameContentSnapshot())) {
+            markup["body"] = "<input data-settings id='aiDifficulty'/>"
+            markup["aiDifficulty"] = ""
+            scripts.execute("loadSettings()")
+            setAttribute("aiDifficulty", "value", "3")
+            scripts.execute("saveSettings();back()")
+            scripts.execute("saveSettings();back()")
+            scripts.update(0f)
+            assertEquals(1, commands.size)
+            assertEquals(0, backs)
+            finishSave(CommandResult.Rejected("保存失败"))
+            scripts.update(0f)
+            assertEquals(listOf("保存失败"), rejections)
+            assertEquals("3", getAttribute("aiDifficulty", "value"))
+            assertEquals(0, backs)
+            scripts.execute("saveSettings();back()")
+            finishSave(CommandResult.Success)
+            scripts.update(0f)
+            scripts.update(0f)
+            assertEquals(1, backs)
+            scripts.execute("saveSettings();back()")
+            scripts.documentLoaded("mainMenu.rml")
+            finishSave(CommandResult.Success)
+            scripts.update(0f)
+            assertEquals(1, backs)
+        }
+    }
+
     private class DocumentFixture(val data: GameContentSnapshot) : OriginalUiScriptHost, GameClient, GameContent {
         val requests = mutableListOf<GameContentRequest>()
+        var backs = 0
+        lateinit var finishSave: (CommandResult) -> Unit
         val commands = mutableListOf<GameCommand>()
         val rejections = mutableListOf<String>()
         val markup = mutableMapOf(
@@ -179,14 +211,14 @@ class OriginalGameScriptsTest {
         )
         private val attributes = mutableMapOf<Pair<String, String>, String>()
         val scripts = OriginalGameScripts(this, this, { name, _ ->
-            check(name in setOf("open", "backOrClose")) { name }
+            if (name == "back") backs++ else check(name in setOf("open", "backOrClose")) { name }
         }, { rejections += it })
 
         override fun snapshot() = GameSnapshot(maps = listOf(GameMap("maps/skirmish/test.tmx", "test")),
             settings = listOf(GameSetting("aiDifficulty", "AI", "2", SettingKind.NUMBER)))
         override fun submit(command: GameCommand, completion: (CommandResult) -> Unit) {
             commands += command
-            completion(CommandResult.Success)
+            if (command is GameCommand.ApplySettings) finishSave = completion else completion(CommandResult.Success)
         }
         override fun subscribe(listener: GameListener) = Subscription {}
         override fun content() = data
