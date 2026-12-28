@@ -43,9 +43,11 @@ libGDX 承担桌面的窗口、Android 的 Activity，以及绘制、输入和�
 
 ## RW-HPS (IronCore)
 
-`Game-Headless` 和 `Server-Core` 通过 `API` 的 `GameFrameListener` 接收帧前、帧后回调。与桌面和 Android 的 `GameProtocol` 一样，宿主在游戏帧线程同步调用，步长以秒为单位。libGDX 宿主在 UI 绘制前派发 `afterFrame`，无头宿主在游戏更新和原生渲染结束后派发。
+`Game-Headless` 和 `Server-Core` 通过 `API` 的 `GameFrameListener` 接收帧前、帧后回调。与桌面和 Android 的 `GameProtocol` 一样，宿主在游戏帧线程同步调用，步长以秒为单位。libGDX 宿主在 UI 绘制前派发 `afterFrame`，无头宿主在游戏更新结束后派发。
 
-Framework 原有构件缺少无头适配所需的原生类编译签名。`Game-Headless` 在构建时调用 `API-Desktop-Tools` 的 `DesktopNativeSignatures`，读取引擎资源 `kim/der/relaycn/headless/libs.zip`，生成剥离方法体的签名 JAR。`compileOnlyApi` 将签名提供给同仓的 `Server-Core` 编译，发布元数据只传递共享 `API` 和引擎所需的运行依赖。
+`GameRenderer` 由宿主在引擎初始化前选定。桌面和 Android 使用 `GameGL`。HPS 的空画布实现 `GameRenderer.Disabled`，`backend` 为 `null`，跳过窗口、上下文、纹理及每帧绘制。需要截图的房间可在 CPU 上保留像素，独立于平台渲染服务。
+
+`Game-Headless` 在构建时调用 `API-Desktop-Tools` 的 `HeadlessGameArchive`，从原版 `libs.zip` 移除 Slick、LWJGL 及依赖它们的桌面类。运行包内的 `kim/der/relaycn/headless/libs.zip` 和 `DesktopNativeSignatures` 的输入共用这一裁剪结果。`compileOnlyApi` 将签名提供给同仓的 `Server-Core` 编译，发布元数据只传递共享 `API` 和引擎所需的运行依赖。
 
 每个 JVM 房间使用独立加载器，从引擎 JAR 内的同一份 `libs.zip` 读取原始类并应用 Mixin。房间生命周期、玩家、单位和脚本接口由 HPS 提供，游戏原生类型由房间加载器定义。
 

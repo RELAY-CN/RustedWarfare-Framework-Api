@@ -24,7 +24,7 @@ Framework 为桌面、Android 和无头宿主提供共享接口。界面通过 `
 - **RustedWarfare-For-libGDX** 的 Desktop 和 Android 宿主共用 `API` 的业务、界面、插件、协议与渲染契约，分别接入桌面和移动端构建工具。
 - **RW-HPS (IronCore)** 的 `Game-Headless` 与 `Server-Core` 接入同一个 `API` 的 `GameFrameListener`。房间、玩家与脚本由 HPS 管理。
 
-`Game-Headless` 的桌面适配代码还需要原生类签名。构建时，`API-Desktop-Tools` 的 `DesktopNativeSignatures` 从引擎自带的 `libs.zip` 生成仅供编译的签名 JAR。运行时，每个 JVM 房间从同一归档独立定义游戏、Slick、LWJGL、Android 和 HTTP 类。具体接入步骤见[集成说明](docs/integration.md#rw-hps-ironcore)。
+`Game-Headless` 实现 `GameRenderer.Disabled`，在创建引擎前选择空画布。构建时，`HeadlessGameArchive` 剔除桌面入口、Slick 和 LWJGL，`DesktopNativeSignatures` 从裁剪后的归档生成仅供编译的签名。具体接入步骤见[集成说明](docs/integration.md#rw-hps-ironcore)。
 
 ## 先接入业务与 UI 契约
 

@@ -44,6 +44,28 @@ class DesktopNativeSignaturesPackagingTest {
         assertFalse(Files.exists(dir.resolve("out.jar")))
     }
 
+    @Test
+    fun headlessArchiveDropsDesktopHostAndRejectsRemainingReferences(@TempDir dir: Path) {
+        val input = dir.resolve("desktop.zip")
+        val output = dir.resolve("headless.zip")
+        val args = arrayOf(input.toString(), output.toString())
+        val desktop = "com/corrodinggames/rts/java/"
+        val game = zip("${desktop}Main.class" to byteArrayOf(), "${desktop}d.class" to byteArrayOf(), "data" to byteArrayOf(1))
+        Files.write(input, zip("lwjgl.jar" to game, "game-lib.jar" to game, "slick.jar" to game, "LICENSE" to byteArrayOf()))
+        HeadlessGameArchive.main(args)
+        ZipFile(output.toFile()).use { zip ->
+            assertEquals(listOf("game-lib.jar", "LICENSE"), zip.entries().asSequence().map { it.name }.toList())
+            java.util.zip.ZipInputStream(zip.getInputStream(zip.getEntry("game-lib.jar"))).use { jar ->
+                assertEquals(listOf("${desktop}d.class", "data"), generateSequence { jar.nextEntry?.name }.toList())
+            }
+        }
+        for (reference in listOf("${desktop}Main", "org/newdawn/slick/Image", "org/lwjgl/Display")) {
+            val dependent = zip("Engine.class" to reference.toByteArray())
+            Files.write(input, zip("game-lib.jar" to dependent))
+            assertThrows(IllegalArgumentException::class.java) { HeadlessGameArchive.main(args) }
+        }
+    }
+
     private fun library(version: Int): ByteArray {
         val writer = ClassWriter(0)
         writer.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "sample/Native", null, "java/lang/Object", null)

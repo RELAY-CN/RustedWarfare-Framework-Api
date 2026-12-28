@@ -15,6 +15,7 @@
 | `DesktopGameCli` | 原版目录、输出 JAR、一个或多个后端 JAR |
 | `HostedGameCli` | 原版目录、输出 JAR、宿主主类、运行时 JAR |
 | `DesktopGameJar.build` | 在组包流程中提供自定义变换 |
+| `HeadlessGameArchive` | 1.15 桌面库 ZIP、无头库 ZIP 输出路径。保留视图、菜单、HTTP 和输入适配，校验保留的游戏类对桌面类型的引用 |
 | `DesktopNativeSignatures` | 包含桌面原生 JAR 的 ZIP、输出签名 JAR 路径 |
 
 CLI 主类由消费方配置 Java classpath 调用。libGDX 的 `Desktop:bundleGame` 使用 `HostedGameCli`。模块未配置通用 `run` 任务。

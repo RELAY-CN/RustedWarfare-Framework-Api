@@ -17,6 +17,7 @@ Framework 的公共契约模块，为游戏宿主、界面和插件提供业务�
 | `GameProtocol` | 可替换的协议客户端 |
 | `GameFrameListener` | 桌面、Android 和无头宿主共用的同步帧回调 |
 | `FrameCapture` | 在支持的宿主中请求下一幅合成帧的像素 |
+| `GameRenderer` | 每个宿主选择渲染方式。`Disabled` 返回空后端，跳过图形初始化和绘制 |
 | `GameGL`、`RenderBackend` | 静态绘图桥与平台实现 |
 
 源码位于 `src/main/kotlin/kim/der/relaycn/rwframework/`。UI 的订阅、切换和线程约束见 UI 接入文档，插件声明格式见插件文档。

@@ -3,13 +3,13 @@ package kim.der.relaycn.rwframework
 import java.util.ServiceLoader
 
 /** 已改写的 JVM 和 DEX 调用共同使用这些静态入口，每个发行包提供一个后端。 */
-object GameGL {
+object GameGL : GameRenderer {
     /**
      * 由 API 类加载器发现的唯一渲染后端，首次初始化时创建。
      *
      * 发行包必须恰好注册一个实现；零个或多个实现导致对象初始化失败，不尝试其他后端。
      */
-    val backend: RenderBackend = ServiceLoader.load(RenderBackend::class.java, RenderBackend::class.java.classLoader).single()
+    override val backend: RenderBackend = ServiceLoader.load(RenderBackend::class.java, RenderBackend::class.java.classLoader).single()
 
     /**
      * 委托当前后端执行 [RenderBackend.glBindTexture]，参数、返回值与线程约束同该方法。
