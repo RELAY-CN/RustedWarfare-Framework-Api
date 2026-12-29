@@ -20,4 +20,4 @@
 gradle :API-Render-Tools:test :API-Render-Tools:jar
 ```
 
-JAR 位于 `API-Render-Tools/build/libs/`，目标字节码为 Java 11。依赖版本及本地 ASM-Framework 切换方法见[模块集成](../docs/integration.md#本地联调与版本)。
+JAR 位于 `API-Render-Tools/build/libs/`，目标字节码为 Java 11。依赖版本见[模块集成](../docs/integration.md#依赖版本与验证)。

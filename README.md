@@ -30,22 +30,25 @@ Framework 为桌面、Android 和无头宿主提供共享接口。界面通过 `
 
 构建使用 JDK 17 或更新版本，仓库 Wrapper 固定 Gradle 9.2.1；本地 Gradle 应采用兼容版本。JitPack 使用 OpenJDK 17。各模块的目标字节码版本由各自构建配置声明，不应把构建 JDK 当作所有宿主的最低运行版本。
 
-本地构建并发布框架：
-
-```bash
-gradle build publishToMavenLocal
-```
-
-消费方的 Kotlin Gradle 配置：
+在框架仓库运行 `gradle build`。跨项目接入时，在消费方的 `build.gradle.kts` 中将框架模块限定到 JitPack，并固定同一提交。
 
 ```kotlin
-repositories { mavenLocal() }
+repositories {
+    mavenCentral()
+    exclusiveContent {
+        forRepository { maven("https://jitpack.io") }
+        filter {
+            includeGroup("com.github.RELAY-CN.RustedWarfare-Framework-Api")
+            includeModule("com.github.RELAY-CN", "ASM-Framework")
+        }
+    }
+}
 dependencies {
-    implementation("com.github.RELAY-CN.RustedWarfare-Framework-Api:API:local")
+    implementation("com.github.RELAY-CN.RustedWarfare-Framework-Api:API:39fed5bdd5")
 }
 ```
 
-此命令默认解析 ASM-Framework 固定提交 `7ccece8be8`。需要联调 ASM-Framework 工作树时，先发布其 `local` 版本，再添加 `-PasmLocal`；详见[本地联调](docs/integration.md#本地联调与版本)。游戏后端项目通过 `-PframeworkLocal` 使用本地框架。
+升级时先确认所需模块已在 JitPack 发布，再更新消费方的版本。见[依赖版本与验证](docs/integration.md#依赖版本与验证)。
 
 宿主在渲染线程装入 UI，后续转发生命周期与输入：
 

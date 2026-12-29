@@ -51,22 +51,14 @@ libGDX 承担桌面的窗口、Android 的 Activity，以及绘制、输入和�
 
 每个 JVM 房间使用独立加载器，从引擎 JAR 内的同一份 `libs.zip` 读取原始类并应用 Mixin。房间生命周期、玩家、单位和脚本接口由 HPS 提供，游戏原生类型由房间加载器定义。
 
-## 本地联调与版本
+## 依赖版本与验证
 
-默认 ASM-Framework 依赖固定为 JitPack 提交 `7ccece8be8`。框架默认版本为 `local`；模块目录、Gradle 路径和本地 Maven artifactId 使用 `API`、`API-Desktop-Hook`、`API-Mobile-Hook`、`API-Desktop-Tools` 和 `API-Render-Tools`。
+Framework 通过 JitPack 解析 `com.github.RELAY-CN:ASM-Framework:7ccece8be8`。消费方使用 `com.github.RELAY-CN.RustedWarfare-Framework-Api:<模块>:<提交>`，模块名区分大小写。各模块版本统一固定到同一提交，仓库过滤配置见[接入示例](../README.md#先接入业务与-ui-契约)。
 
-若需使用 ASM-Framework 当前工作树，先在 ASM-Framework 仓库执行：
-
-```bash
-gradle publishToMavenLocal -PreleaseVersion=local -PunsignedLocal
-```
-
-再在本仓库执行：
+推送框架后，先在 JitPack 核对所需模块的 POM 和 JAR，再在消费仓库查看实际解析版本。例如在 libGDX 根目录运行以下命令。
 
 ```bash
-gradle build publishToMavenLocal -PasmLocal
+gradle :Core:dependencyInsight --dependency com.github.RELAY-CN.RustedWarfare-Framework-Api:API --configuration compileClasspath
 ```
-
-游戏后端使用 `-PframeworkLocal` 消费本地制品。框架模块坐标形式为 `com.github.RELAY-CN.RustedWarfare-Framework-Api:<模块>:<版本>`；本地版本为 `local`，远端提交版本需另外确认对应制品存在。模块改名和新 UI 契约不能直接套用到旧远端提交上。
 
 只修改公共契约时可先执行 `gradle :API:test`；后端组包、宿主运行、Android 设备及 RmlUi 原生库仍需各自验证。
