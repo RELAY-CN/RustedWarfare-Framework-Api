@@ -164,8 +164,16 @@ class OriginalGameScripts(
             if (sandbox) {
                 dom.setAttribute("typeSelector", "disabled", "disabled")
                 val defaults = content().sandboxDefaults
-                dom.setAttribute("numberOfAIs", "value", defaults.aiCount.toString())
-                dom.setAttribute("aiTeams", "value", if (defaults.teamedUp) (defaults.alliedAiCount + 1).toString() else "5")
+                val count = defaults.aiCount.toString()
+                if (defaults.aiCount > 7) addSandboxOption("numberOfAIs", count, count)
+                // 原版的 5 固定表示混战。仅为超出原版表单范围的宿主默认值补充选项。
+                val teams = when {
+                    !defaults.teamedUp -> "5"
+                    defaults.alliedAiCount == 4 -> addSandboxOption("aiTeams", "allies4", "4 ally vs all")
+                    else -> (defaults.alliedAiCount + 1).toString()
+                }
+                dom.setAttribute("numberOfAIs", "value", count)
+                dom.setAttribute("aiTeams", "value", teams)
             } else if (!isSkirmish(mode, scenarios()?.find { it.mapId == mode })) {
                 for (id in listOf("numberOfAIs", "aiTeams")) {
                     if (dom.getInnerRml(id) != null) dom.setAttribute(id, "disabled", "disabled")
@@ -174,7 +182,14 @@ class OriginalGameScripts(
             if (dom.getInnerRml("advancedButton") != null) dom.setAttribute("advancedButton", "style", "display: none;")
             null
         }
-        "showSandboxMapSelect", "showSandboxMapSelectOnChange" -> {
+        // 两个原生渲染器在初始化下拉框时都会触发 change，此时用户还没有请求选图。
+        "showSandboxMapSelectOnChange" -> {
+            if (dom.getAttribute("typeSelector", "disabled") == null && dom.getAttribute("typeSelector", "value") in listOf("1", "2")) {
+                invoke("showSandboxMapSelect", emptyList())
+            }
+            null
+        }
+        "showSandboxMapSelect" -> {
             if (scenarios(sandbox = true).isNullOrEmpty()) rejected("当前宿主未提供沙盒地图")
             else invoke("open", listOf("levelSelect.rml", SANDBOX))
             null
@@ -271,14 +286,31 @@ class OriginalGameScripts(
         else request(GameContentRequest.StartScenario(selected.id, level, options))
     }
 
+    private fun addSandboxOption(id: String, value: String, label: String): String {
+        if (dom.getAttribute(id, "data-sandbox-option") != value) {
+            val options = checkNotNull(dom.getInnerRml(id))
+            dom.setInnerRml(id, """$options<option value="$value">$label</option>""")
+            dom.setAttribute(id, "data-sandbox-option", value)
+        }
+        return value
+    }
+
     private fun readSkirmishOptions(sandbox: Boolean): SkirmishOptions? {
         val count = dom.getAttribute("numberOfAIs", "value")
         val teams = dom.getAttribute("aiTeams", "value")
         if (count == null && teams == null) return null
         val total = requireNotNull(count?.toIntOrNull()) { "无效的 AI 数量" }
-        // 原版 RML 用 1 至 4 表示 0 至 3 名盟友，第 5 项是混战。
-        val mode = requireNotNull(teams?.toIntOrNull()?.takeIf { it in 1..5 }) { "无效的 AI 队伍" }
-        val options = SkirmishOptions(total, if (mode == 5) 0 else mode - 1, mode != 5)
+        val options = when (teams) {
+            "5" -> SkirmishOptions(total, teamedUp = false)
+            "allies4" -> {
+                require(sandbox && dom.getAttribute("aiTeams", "data-sandbox-option") == teams) { "无效的 AI 队伍" }
+                SkirmishOptions(total, 4)
+            }
+            else -> {
+                val mode = requireNotNull(teams?.toIntOrNull()?.takeIf { it in 1..4 }) { "无效的 AI 队伍" }
+                SkirmishOptions(total, mode - 1)
+            }
+        }
         options.validateFor(skirmishMap = true, sandbox = sandbox)
         return options
     }

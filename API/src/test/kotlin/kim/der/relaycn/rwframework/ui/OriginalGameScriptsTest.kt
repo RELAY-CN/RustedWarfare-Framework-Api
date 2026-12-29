@@ -92,6 +92,29 @@ class OriginalGameScriptsTest {
     }
 
     @Test
+    fun preservesExtendedSandboxDefaults() {
+        val map = "maps/skirmish/test.tmx"
+        val defaults = SkirmishOptions(9, 4)
+        with(DocumentFixture(GameContentSnapshot(
+            capabilities = setOf(GameContentCapability.SCENARIOS),
+            scenarios = listOf(GameContentSnapshot.Scenario("edit", "test", GameContentSnapshot.ScenarioKind.SANDBOX, map)),
+            sandboxDefaults = defaults,
+        ))) {
+            markup["typeSelector"] = ""
+            markup["numberOfAIs"] = """<option value="7">7</option>"""
+            markup["aiTeams"] = """<option value="5">Free for all</option>"""
+            scripts.execute("open('sandboxOptions.rml', '$map'); showLevelOptions(); showSandboxMapSelectOnChange()")
+            assertEquals(map, scripts.evaluate("mode"))
+            scripts.execute("loadConfigAndStartNewSandbox(mode)")
+            assertEquals(GameContentRequest.StartScenario("edit", 2, defaults), requests.single())
+            assertTrue("Free for all" in markup.getValue("aiTeams"))
+            setAttribute("aiTeams", "value", "5")
+            scripts.execute("loadConfigAndStartNewSandbox(mode)")
+            assertEquals(GameContentRequest.StartScenario("edit", 2, SkirmishOptions(9, 0, false)), requests.last())
+        }
+    }
+
+    @Test
     fun distinguishesSandboxAndSkirmishForTheSameMap() {
         val map = "maps/skirmish/test.tmx"
         val fixture = DocumentFixture(GameContentSnapshot(
