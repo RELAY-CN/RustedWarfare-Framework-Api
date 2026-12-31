@@ -170,7 +170,7 @@ object HostedAndroidApk {
             if (type == 0x103 && hostActivity != null) {
                 val node = ByteBuffer.wrap(chunk).order(LITTLE_ENDIAN)
                 if (strings[node.getInt((node.getShort(2).toInt() and 0xffff) + 4)] == "activity") {
-                    chunks.add(hostActivity!!)
+                    chunks.add(hostActivity)
                     chunks.add(chunk.copyOf())
                     hostActivity = null
                     hosts++
