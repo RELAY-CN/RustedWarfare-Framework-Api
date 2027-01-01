@@ -15,6 +15,7 @@ Framework 的公共契约模块，为游戏宿主、界面和插件提供业务�
 | `GameContent` | 宿主提供的地图、存档、回放等内容能力 |
 | `PluginDeclaration`、`PluginManager` | 声明发现、按需装载、注册与使用租约 |
 | `GameProtocol` | 可替换的协议客户端 |
+| `GameProtocolHost` | 宿主提供的模拟权限、房间、可见帧与玩家操作接口 |
 | `GameFrameListener` | 桌面、Android 和无头宿主共用的同步帧回调 |
 | `FrameCapture` | 在支持的宿主中请求下一幅合成帧的像素 |
 | `GameRenderer` | 每个宿主选择渲染方式。`WithBackend` 提供非空图形后端，`Disabled` 表示不创建图形上下文或渲染资源 |
