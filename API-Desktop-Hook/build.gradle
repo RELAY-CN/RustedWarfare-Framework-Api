@@ -9,7 +9,7 @@ java {
 }
 
 // Tiny 文件固定到已复核的 Devil 提交，消费后端只需已编译的框架模块。
-def devilRevision = 'b6274d549e58233666c2c51a38a9f05868d9a6cf'
+def devilRevision = '31fa0433138c32d0dc09f2cdb87324b4b6688d48'
 repositories {
     exclusiveContent {
         forRepository {
