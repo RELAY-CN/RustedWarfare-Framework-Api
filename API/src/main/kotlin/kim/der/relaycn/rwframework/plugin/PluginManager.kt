@@ -5,6 +5,7 @@ import kim.der.relaycn.rwframework.protocol.GameProtocolFactory
 import kim.der.relaycn.rwframework.ui.GameUi
 import kim.der.relaycn.rwframework.ui.GameUiFactory
 import kim.der.relaycn.rwframework.ui.GameClient
+import kim.der.relaycn.rwframework.ui.GameContent
 import kim.der.relaycn.rwframework.ui.UiHost
 import java.lang.reflect.Modifier
 
@@ -223,7 +224,7 @@ class PluginManager(private val services: PluginServices) : AutoCloseable {
     }
 
     /**
-     * 创建协议并持有所属插件租约，工厂失败时归还租约。
+     * 创建协议并持有所属插件租约，工厂失败时归还租约。协议实现的 [GameContent] 能力随租约传递。
      *
      * @param id 已登记的协议 ID
      * @return 关闭时释放租约的协议，调用方须在构造线程关闭
@@ -234,7 +235,7 @@ class PluginManager(private val services: PluginServices) : AutoCloseable {
         val scope = loaded.values.singleOrNull { id in it.protocols } ?: error("Unknown protocol: $id")
         scope.leases++
         val value = try { scope.protocols.getValue(id).create(services) } catch (failure: Throwable) { scope.leases--; throw failure }
-        return object : GameProtocol by value {
+        open class ProtocolLease : GameProtocol by value {
             private var released = false
             override fun close() {
                 if (released) return
@@ -242,6 +243,12 @@ class PluginManager(private val services: PluginServices) : AutoCloseable {
                 released = true
                 try { value.close() } finally { scope.leases-- }
             }
+        }
+        // 装饰客户端通过接口判断内容能力，保留协议自身声明的能力和阶段限制。
+        return if (value is GameContent) {
+            object : ProtocolLease(), GameContent by value {}
+        } else {
+            ProtocolLease()
         }
     }
 

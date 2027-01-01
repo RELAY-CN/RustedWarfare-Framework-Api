@@ -73,6 +73,8 @@ fun loadPlugins(base: GameClient, host: UiHost, loader: ClassLoader, selectedIds
 
 `registerProtocol(factory)` 注册 `GameProtocolFactory`。`GameProtocol` 实现完整 `GameClient`，另有 `beforeFrame`、`afterFrame` 和 `close`。宿主选择并创建协议后，用它承接 UI 业务，再对它装饰插件设置。
 
+需要展示场景、存档等内容的协议同时实现 `GameContent`，按当前会话阶段声明可用操作。`createProtocol` 返回的租约保留这一接口，`decorateClient` 据此校验并转发请求。
+
 `preferred` 允许插件声明默认协议。多个协议同时声明默认时，`preferredProtocol` 报错，要求宿主显式选择。协议工厂 ID 不存在也会直接失败。协议实现负责握手、房间生命周期、命令授权和断线清理；帧回调本身不会自动禁止原版引擎模拟，平台必须提供并落实相应引擎能力。
 
 可替换联机协议使用 `GameProtocolHost` 发布通用引擎能力。支持该能力的宿主必须将它按精确类型注册到 `PluginServices`，并通过宿主类加载器与协议插件共享同一个 Framework API 类型身份。该契约提供模拟权限切换、玩家槽位、通用单位与操作、按玩家视野生成状态所需的数据，以及原版兼容协议入口。协议网络消息、认证凭据和会话状态仍由具体插件维护。宿主缺少该服务时，选择该协议后创建实例会明确失败。

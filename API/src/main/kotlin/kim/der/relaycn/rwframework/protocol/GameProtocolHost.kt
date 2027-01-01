@@ -99,7 +99,7 @@ interface GameProtocolHost : GameClient {
      *
      * @property width 网格宽度
      * @property height 网格高度
-     * @property cells 由左至右、由上至下按行排列的网格，长度为宽乘高。消费者跨线程或延迟使用前应复制
+     * @property cells 按引擎的 `x * height + y` 顺序排列，长度为宽乘高。消费者跨线程或延迟使用前应复制
      * @author OpenAI Codex
      * @date 2027-01-01
      */
